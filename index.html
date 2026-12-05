@@ -1,53 +1,353 @@
 <!doctype html>
 <html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#080b13" />
-  <title>RIFT // Arena</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600;700;800;900&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./css/main.css" />
-  <link rel="stylesheet" href="./css/states.css" />
-</head>
-<body>
-  <div id="world"></div>
-  <div class="grain"></div>
-  <header class="topbar">
-    <a class="brand" href="#home" aria-label="Rift home"><span class="brand-mark">R</span><span>RIFT<span class="brand-slash">//</span></span></a>
-    <nav class="main-nav" aria-label="Main navigation">
-      <button class="nav-item active" data-page="home">PLAY <i>01</i></button>
-      <button class="nav-item" data-page="shop">SHOP <i>02</i></button>
-      <button class="nav-item" data-page="pass">PASS <i>03</i></button>
-      <button class="nav-item" data-page="collection">COLLECTION <i>04</i></button>
-      <button class="nav-item" data-page="inventory">LOADOUT <i>05</i></button>
-    </nav>
-    <div class="account"><span class="level">LV <b id="level">01</b></span><span class="currency"><b>◈</b><span id="coins">2,500</span></span><span class="currency crystal"><b>✦</b><span id="crystals">120</span></span><button class="avatar" data-page="profile">PX</button></div>
-  </header>
-
-  <main class="shell">
-    <section class="page home-page active" id="page-home">
-      <div class="hero-copy"><p class="eyebrow"><span class="live-dot"></span> NEXUS // SAFE ZONE <span class="eyebrow-line"></span> SECTOR 07</p><h1>THE RIFT<br><span>IS YOURS.</span></h1><p class="hero-sub">A new world is waiting beyond the breach.<br>Pick a lane. Find your edge. Make your mark.</p>
-        <div class="hero-actions"><button class="button primary" id="enter-range"><span>ENTER PRACTICE</span><b>↗</b></button><button class="button ghost" id="explore">EXPLORE HUB <b>WASD</b></button></div>
-        <div class="status-row"><span><i class="status-icon">◉</i> TRAINING GROUNDS</span><span class="divider"></span><span>SOLO // UNRANKED</span></div>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#080b13" />
+    <title>RIFT // Arena</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 fill=%27%230b1522%27/%3E%3Ctext x=%2715%27 y=%2750%27 font-size=%2750%27 font-family=%27Arial%27 font-weight=%27900%27 fill=%27%2362ecff%27%3ER%3C/text%3E%3C/svg%3E"
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600;700;800;900&family=Space+Mono:wght@400;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./css/main.css" />
+    <link rel="stylesheet" href="./css/states.css" />
+    <link rel="stylesheet" href="./css/systems.css" />
+  </head>
+  <body>
+    <div id="world"></div>
+    <div class="grain"></div>
+    <header class="topbar">
+      <a class="brand" href="#home" aria-label="Rift home"
+        ><span class="brand-mark">R</span
+        ><span>RIFT<span class="brand-slash">//</span></span></a
+      >
+      <nav class="main-nav" aria-label="Main navigation">
+        <button class="nav-item active" data-page="home">PLAY <i>01</i></button>
+        <button class="nav-item" data-page="shop">SHOP <i>02</i></button>
+        <button class="nav-item" data-page="pass">PASS <i>03</i></button>
+        <button class="nav-item" data-page="collection">
+          COLLECTION <i>04</i>
+        </button>
+        <button class="nav-item" data-page="inventory">
+          LOADOUT <i>05</i>
+        </button>
+      </nav>
+      <div class="account">
+        <span class="level">LV <b id="level">01</b></span
+        ><span class="currency"><b>◈</b><span id="coins">2,500</span></span
+        ><span class="currency crystal"
+          ><b>✦</b><span id="crystals">120</span></span
+        ><button class="avatar" data-page="profile">PX</button>
       </div>
-      <div class="hero-side"><div class="season-chip"><span>SEASON 01</span><b>AFTERLIGHT</b><i>ENDS IN 18D 06H</i></div><div class="feature-card"><div class="feature-top"><span>FEATURED DROP</span><span class="rarity-tag mythical">MYTHICAL</span></div><div class="artifact-art"><div class="artifact-ring"></div><div class="artifact-gun">⌁</div><span class="art-label">R—01 / RELIC</span></div><h3>THE LAST<br>ARTIFACT</h3><div class="feature-foot"><span>CONTRABAND SERIES</span><button data-page="shop">VIEW DROP ↗</button></div></div></div>
-      <div class="bottom-hud"><div class="hub-location"><span class="crosshair">+</span><span><small>CURRENT LOCATION</small><b id="location-label">NEXUS LOBBY</b></span></div><div class="interaction-hint" id="interaction-hint"><kbd>W A S D</kbd> MOVE <i>·</i> <kbd>SPACE</kbd> JUMP <i>·</i> <kbd>CLICK</kbd> LOOK</div><div class="sound-status">◖◖ <span>AMBIENT AUDIO</span></div></div>
-    </section>
+    </header>
 
-    <section class="page content-page" id="page-shop"><div class="page-heading"><div><p class="eyebrow">NEXUS EXCHANGE // ROTATES IN <span id="shop-timer">23:59:59</span></p><h2>THE <span>SHOP</span></h2></div><div class="heading-note">YOUR NEXT LEGEND<br>STARTS HERE.</div></div><div class="tabs" id="shop-tabs"><button class="tab active" data-filter="all">FEATURED</button><button class="tab" data-filter="legendary">LEGENDARY</button><button class="tab" data-filter="mythical">MYTHICAL</button><button class="tab" data-filter="divine">DIVINE</button><button class="tab" data-filter="contraband">CONTRABAND</button><button class="tab" data-filter="daily">DAILY OFFERS</button></div><div class="product-grid" id="shop-grid"></div></section>
-    <section class="page content-page" id="page-inventory"><div class="page-heading"><div><p class="eyebrow">OPERATOR // PERSONAL ARMORY</p><h2>YOUR <span>LOADOUT</span></h2></div><div class="heading-note"><b id="owned-count">0</b> ITEMS OWNED<br>COLLECTION IN PROGRESS</div></div><div class="tabs" id="inventory-tabs"><button class="tab active" data-filter="all">ALL ITEMS</button><button class="tab" data-filter="primary">PRIMARY</button><button class="tab" data-filter="secondary">SECONDARY</button><button class="tab" data-filter="melee">MELEE</button><button class="tab" data-filter="utility">UTILITY</button></div><div class="product-grid" id="inventory-grid"></div></section>
-    <section class="page content-page" id="page-collection"><div class="page-heading"><div><p class="eyebrow">ARCHIVE // EVERY WEAPON. EVERY STORY.</p><h2>THE <span>COLLECTION</span></h2></div><div class="completion"><div><b id="completion-text">0%</b><span>COLLECTION COMPLETE</span></div><div class="progress"><i id="completion-bar"></i></div></div></div><div class="collection-layout"><aside class="collection-aside"><label class="searchbox">⌕ <input id="skin-search" placeholder="SEARCH THE ARCHIVE" /></label><label class="select-wrap"><span>WEAPON CLASS</span><select id="weapon-filter"><option value="all">All classes</option><option value="primary">Primary</option><option value="secondary">Secondary</option><option value="melee">Melee</option><option value="utility">Utility</option></select></label><label class="select-wrap"><span>RARITY</span><select id="rarity-filter"><option value="all">All rarities</option><option>Common</option><option>Uncommon</option><option>Rare</option><option>Epic</option><option>Legendary</option><option>Mythical</option><option>Divine</option><option>Contraband</option></select></label><div class="collection-note"><span>✦</span><p>Every great story starts with a single find.</p><small>COLLECTION MILESTONE 01</small></div></aside><div class="archive-grid" id="archive-grid"></div></div></section>
-    <section class="page content-page" id="page-pass"><div class="page-heading"><div><p class="eyebrow">SEASON 01 // AFTERLIGHT // 18 DAYS REMAINING</p><h2>RIFT <span>PASS</span></h2></div><button class="button primary small" id="claim-pass">CLAIM AVAILABLE <b>↗</b></button></div><div class="pass-banner"><div class="pass-glyph">✧</div><div><p>THE WORLD ENDED. THE SIGNAL DIDN'T.</p><h3>FOLLOW THE AFTERLIGHT.</h3></div><div class="pass-level"><small>YOUR PROGRESS</small><b><span id="pass-level">01</span><i> / 100</i></b></div></div><div class="pass-progress"><div class="progress"><i id="pass-bar"></i></div><span><b id="xp-text">0 / 1,000 XP</b> TO NEXT TIER</span><button id="earn-xp" class="text-button">EARN XP IN PRACTICE ↗</button></div><div class="tier-track" id="tier-track"></div></section>
-    <section class="page content-page" id="page-profile"><div class="page-heading"><div><p class="eyebrow">OPERATOR FILE // NEXUS DIVISION</p><h2>YOUR <span>RECORD</span></h2></div></div><div class="profile-layout"><div class="profile-card"><div class="profile-art"><span>PX</span><i>✦</i></div><small>RIFT OPERATIVE</small><h3 id="profile-name">PLAYER ONE</h3><div class="profile-level">LEVEL <b id="profile-level">01</b><div class="progress"><i id="profile-xp"></i></div></div><button class="button ghost wide" id="edit-name">EDIT CALLSIGN</button></div><div class="stat-grid"><div class="stat-card"><small>ELIMINATIONS</small><b id="stat-kills">000</b><i>TRAINING RANGE</i></div><div class="stat-card"><small>ACCURACY</small><b id="stat-accuracy">0<span>%</span></b><i>ALL TIME</i></div><div class="stat-card"><small>SKINS FOUND</small><b id="stat-skins">00</b><i>OF <span id="stat-total">000</span></i></div><div class="stat-card wide-stat"><small>FAVORITE WEAPON</small><b id="fav-weapon">PLASMA AR</b><i>READY FOR THE NEXT RUN</i></div><div class="stat-card wide-stat"><small>CAREER XP</small><b id="career-xp">000</b><i>KEEP MOVING FORWARD</i></div></div></div></section>
-  </main>
+    <main class="shell">
+      <section class="page home-page active" id="page-home">
+        <div class="hero-copy">
+          <p class="eyebrow">
+            <span class="live-dot"></span> NEXUS // SAFE ZONE
+            <span class="eyebrow-line"></span> SECTOR 07
+          </p>
+          <h1>THE RIFT<br /><span>IS YOURS.</span></h1>
+          <p class="hero-sub">
+            A new world is waiting beyond the breach.<br />Pick a lane. Find
+            your edge. Make your mark.
+          </p>
+          <div class="hero-actions">
+            <button class="button primary" id="enter-range">
+              <span>ENTER PRACTICE</span><b>↗</b></button
+            ><button class="button ghost" id="explore">
+              EXPLORE HUB <b>WASD</b>
+            </button>
+          </div>
+          <div class="status-row">
+            <span><i class="status-icon">◉</i> TRAINING GROUNDS</span
+            ><span class="divider"></span><span>SOLO // UNRANKED</span>
+          </div>
+        </div>
+        <div class="hero-side">
+          <div class="season-chip">
+            <span>SEASON 01</span><b>AFTERLIGHT</b><i>DEVELOPMENT SEASON</i>
+          </div>
+          <div class="feature-card">
+            <div class="feature-top">
+              <span>FEATURED DROP</span
+              ><span class="rarity-tag mythical">CONTRABAND</span>
+            </div>
+            <div class="artifact-art">
+              <div class="artifact-ring"></div>
+              <img
+                id="artifact-thumb"
+                class="artifact-thumb"
+                alt="The Last Artifact weapon"
+              /><span class="art-label">R—01 / RELIC</span>
+            </div>
+            <h3>THE LAST<br />ARTIFACT</h3>
+            <div class="feature-foot">
+              <span>CONTRABAND SERIES</span
+              ><button data-page="shop">VIEW DROP ↗</button>
+            </div>
+          </div>
+        </div>
+        <div class="bottom-hud">
+          <div class="hub-location">
+            <span class="crosshair">+</span
+            ><span
+              ><small>CURRENT LOCATION</small
+              ><b id="location-label">NEXUS LOBBY</b></span
+            >
+          </div>
+          <div class="interaction-hint" id="interaction-hint">
+            <kbd>W A S D</kbd> MOVE <i>·</i> <kbd>SPACE</kbd> JUMP <i>·</i>
+            <kbd>CLICK</kbd> LOOK
+          </div>
+          <button class="sound-status text-button" id="settings-button">
+            ◖◖ <span>SETTINGS / AUDIO</span>
+          </button>
+        </div>
+      </section>
 
-  <aside class="quick-menu"><button data-page="collection"><span>▦</span> ARCHIVE</button><button data-page="inventory"><span>⌘</span> LOADOUT</button><button data-page="profile"><span>◉</span> OPERATOR</button></aside>
-  <div id="game-hud" class="game-hud hidden"><div class="hud-top"><span class="eyebrow"><i class="live-dot"></i> PRACTICE // NEXUS RANGE</span><button id="exit-range">ESC <small>RETURN TO HUB</small></button></div><div class="crosshair-game">+</div><div class="hit-marker">×</div><div class="hud-bottom"><div class="weapon-readout"><span class="weapon-icon">⌁</span><div><small id="weapon-class-label">PRIMARY // RIFLE</small><b id="weapon-name-hud">PLASMA AR</b></div><span class="ammo"><b id="ammo-count">30</b><i>/ ∞</i></span></div><div class="range-stats"><span>TARGETS <b id="target-count">000</b></span><span>ACCURACY <b id="hud-accuracy">0%</b></span><span>DAMAGE <b id="damage-count">000</b></span></div></div></div>
-  <div id="weapon-picker" class="weapon-picker hidden"><div class="picker-head"><div><p class="eyebrow">ALL WEAPONS AVAILABLE // PRACTICE ONLY</p><h2>CHOOSE YOUR <span>WEAPON</span></h2></div><button id="close-picker">ESC ✕</button></div><div class="picker-tabs"><button class="active" data-class="primary">PRIMARY</button><button data-class="secondary">SECONDARY</button><button data-class="melee">MELEE</button><button data-class="utility">UTILITY</button></div><div id="weapon-list" class="weapon-list"></div><div class="picker-foot">PRACTICE LOADOUTS DO NOT AFFECT OWNERSHIP OR PROGRESSION REWARDS.</div></div>
-  <div id="toast" class="toast"></div>
-  <div id="modal" class="modal hidden"><div class="modal-backdrop"></div><div class="modal-panel" id="modal-content"></div></div>
-  <script type="module" src="./js/main.js"></script>
-</body>
+      <section class="page content-page" id="page-shop">
+        <div class="page-heading">
+          <div>
+            <p class="eyebrow">
+              NEXUS EXCHANGE // ROTATES IN <span id="shop-timer">23:59:59</span>
+            </p>
+            <h2>THE <span>SHOP</span></h2>
+          </div>
+          <div class="heading-note">YOUR NEXT LEGEND<br />STARTS HERE.</div>
+        </div>
+        <div class="tabs" id="shop-tabs">
+          <button class="tab active" data-filter="all">FEATURED</button
+          ><button class="tab" data-filter="legendary">LEGENDARY</button
+          ><button class="tab" data-filter="mythical">MYTHICAL</button
+          ><button class="tab" data-filter="divine">DIVINE</button
+          ><button class="tab" data-filter="contraband">CONTRABAND</button
+          ><button class="tab" data-filter="daily">DAILY OFFERS</button>
+        </div>
+        <div class="product-grid" id="shop-grid"></div>
+      </section>
+      <section class="page content-page" id="page-inventory">
+        <div class="page-heading">
+          <div>
+            <p class="eyebrow">OPERATOR // PERSONAL ARMORY</p>
+            <h2>YOUR <span>LOADOUT</span></h2>
+          </div>
+          <div class="heading-note">
+            <b id="owned-count">0</b> ITEMS OWNED<br />COLLECTION IN PROGRESS
+          </div>
+        </div>
+        <div class="tabs" id="inventory-tabs">
+          <button class="tab active" data-filter="all">ALL ITEMS</button
+          ><button class="tab" data-filter="primary">PRIMARY</button
+          ><button class="tab" data-filter="secondary">SECONDARY</button
+          ><button class="tab" data-filter="melee">MELEE</button
+          ><button class="tab" data-filter="utility">UTILITY</button>
+        </div>
+        <div class="product-grid" id="inventory-grid"></div>
+      </section>
+      <section class="page content-page" id="page-collection">
+        <div class="page-heading">
+          <div>
+            <p class="eyebrow">ARCHIVE // EVERY WEAPON. EVERY STORY.</p>
+            <h2>THE <span>COLLECTION</span></h2>
+          </div>
+          <div class="completion">
+            <div>
+              <b id="completion-text">0%</b><span>COLLECTION COMPLETE</span>
+            </div>
+            <div class="progress"><i id="completion-bar"></i></div>
+          </div>
+        </div>
+        <div class="collection-layout">
+          <aside class="collection-aside">
+            <label class="searchbox"
+              >⌕
+              <input id="skin-search" placeholder="SEARCH THE ARCHIVE" /></label
+            ><label class="select-wrap"
+              ><span>WEAPON CLASS</span
+              ><select id="weapon-filter">
+                <option value="all">All classes</option>
+                <option value="primary">Primary</option>
+                <option value="secondary">Secondary</option>
+                <option value="melee">Melee</option>
+                <option value="utility">Utility</option>
+              </select></label
+            ><label class="select-wrap"
+              ><span>RARITY</span
+              ><select id="rarity-filter">
+                <option value="all">All rarities</option>
+                <option>Common</option>
+                <option>Uncommon</option>
+                <option>Rare</option>
+                <option>Epic</option>
+                <option>Legendary</option>
+                <option>Mythical</option>
+                <option>Divine</option>
+                <option>Contraband</option>
+                <option>Unobtainable</option>
+              </select></label
+            >
+            <div class="collection-note">
+              <span>✦</span>
+              <p>Every great story starts with a single find.</p>
+              <small>COLLECTION MILESTONE 01</small>
+            </div>
+          </aside>
+          <div class="archive-grid" id="archive-grid"></div>
+        </div>
+      </section>
+      <section class="page content-page" id="page-pass">
+        <div class="page-heading">
+          <div>
+            <p class="eyebrow">SEASON 01 // AFTERLIGHT // 100 TIERS</p>
+            <h2>RIFT <span>PASS</span></h2>
+          </div>
+          <button class="button primary small" id="claim-pass">
+            CLAIM AVAILABLE <b>↗</b>
+          </button>
+        </div>
+        <div class="pass-banner">
+          <div class="pass-glyph">✧</div>
+          <div>
+            <p>THE WORLD ENDED. THE SIGNAL DIDN'T.</p>
+            <h3>FOLLOW THE AFTERLIGHT.</h3>
+          </div>
+          <div class="pass-level">
+            <small>YOUR PROGRESS</small
+            ><b><span id="pass-level">01</span><i> / 100</i></b>
+          </div>
+        </div>
+        <div class="pass-progress">
+          <div class="progress"><i id="pass-bar"></i></div>
+          <span><b id="xp-text">0 / 1,000 XP</b> TO NEXT TIER</span
+          ><button id="earn-xp" class="text-button">
+            EARN XP IN PRACTICE ↗
+          </button>
+        </div>
+        <div class="tier-track" id="tier-track"></div>
+      </section>
+      <section class="page content-page" id="page-profile">
+        <div class="page-heading">
+          <div>
+            <p class="eyebrow">OPERATOR FILE // NEXUS DIVISION</p>
+            <h2>YOUR <span>RECORD</span></h2>
+          </div>
+        </div>
+        <div class="profile-layout">
+          <div class="profile-card">
+            <div class="profile-art"><span>PX</span><i>✦</i></div>
+            <small>RIFT OPERATIVE</small>
+            <h3 id="profile-name">PLAYER ONE</h3>
+            <div class="profile-level">
+              LEVEL <b id="profile-level">01</b>
+              <div class="progress"><i id="profile-xp"></i></div>
+            </div>
+            <button class="button ghost wide" id="edit-name">
+              EDIT CALLSIGN
+            </button>
+          </div>
+          <div class="stat-grid">
+            <div class="stat-card">
+              <small>ELIMINATIONS</small><b id="stat-kills">000</b
+              ><i>TRAINING RANGE</i>
+            </div>
+            <div class="stat-card">
+              <small>ACCURACY</small><b id="stat-accuracy">0<span>%</span></b
+              ><i>ALL TIME</i>
+            </div>
+            <div class="stat-card">
+              <small>SKINS FOUND</small><b id="stat-skins">00</b
+              ><i>OF <span id="stat-total">000</span></i>
+            </div>
+            <div class="stat-card wide-stat">
+              <small>FAVORITE WEAPON</small><b id="fav-weapon">PLASMA AR</b
+              ><i>READY FOR THE NEXT RUN</i>
+            </div>
+            <div class="stat-card wide-stat">
+              <small>CAREER XP</small><b id="career-xp">000</b
+              ><i>KEEP MOVING FORWARD</i>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <aside class="quick-menu">
+      <button data-page="collection"><span>▦</span> ARCHIVE</button
+      ><button data-page="inventory"><span>⌘</span> LOADOUT</button
+      ><button data-page="profile"><span>◉</span> OPERATOR</button>
+    </aside>
+    <div id="game-hud" class="game-hud hidden">
+      <div class="hud-top">
+        <span class="eyebrow"
+          ><i class="live-dot"></i> PRACTICE // NEXUS RANGE</span
+        ><button id="exit-range">EXIT <small>RETURN TO HUB</small></button>
+      </div>
+      <div id="use-prompt"></div>
+      <div id="drill-hud"></div>
+      <div class="crosshair-game">+</div>
+      <div class="hit-marker">×</div>
+      <div class="hud-bottom">
+        <div class="weapon-readout">
+          <span class="weapon-icon">⌁</span>
+          <div>
+            <small id="weapon-class-label">PRIMARY // RIFLE</small
+            ><b id="weapon-name-hud">PLASMA AR</b>
+          </div>
+          <span class="ammo"><b id="ammo-count">30</b><i>/ ∞</i></span>
+        </div>
+        <div class="range-stats">
+          <span>TARGETS <b id="target-count">000</b></span
+          ><span>ACCURACY <b id="hud-accuracy">0%</b></span
+          ><span>DAMAGE <b id="damage-count">000</b></span>
+        </div>
+      </div>
+    </div>
+    <div id="weapon-picker" class="weapon-picker hidden">
+      <div class="picker-head">
+        <div>
+          <p class="eyebrow">ALL WEAPONS AVAILABLE // PRACTICE ONLY</p>
+          <h2>CHOOSE YOUR <span>WEAPON</span></h2>
+        </div>
+        <button id="close-picker">ESC ✕</button>
+      </div>
+      <div class="picker-tabs">
+        <button class="active" data-class="primary">PRIMARY</button
+        ><button data-class="secondary">SECONDARY</button
+        ><button data-class="melee">MELEE</button
+        ><button data-class="utility">UTILITY</button>
+      </div>
+      <div id="weapon-list" class="weapon-list"></div>
+      <div class="picker-foot">
+        PRACTICE LOADOUTS DO NOT AFFECT OWNERSHIP OR PROGRESSION REWARDS.
+      </div>
+    </div>
+    <div id="session-pause" class="session-pause hidden">
+      <p class="eyebrow">RIFT // SESSION PAUSED</p>
+      <h2>BACK TO THE BREACH.</h2>
+      <p>Your cursor is unlocked. Resume to move and fire.</p>
+      <button id="resume-session" class="button primary">RESUME SESSION</button
+      ><button id="pause-armory" class="button ghost">ARMORY / Q</button
+      ><button id="pause-hub" class="button ghost">RETURN TO LOBBY</button>
+    </div>
+    <div id="toast" class="toast"></div>
+    <div
+      id="modal"
+      class="modal hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Rift dialog"
+    >
+      <div class="modal-backdrop"></div>
+      <div class="modal-panel" id="modal-content"></div>
+    </div>
+    <script type="module" src="./js/main.js"></script>
+  </body>
 </html>

@@ -1,1 +1,46 @@
-.empty-state{grid-column:1/-1;min-height:220px;border:1px solid var(--line);background:linear-gradient(135deg,#121b27,#0c111a);padding:28px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center}.empty-state h3{font-size:29px;margin:0 0 4px}.empty-state p:not(.eyebrow){color:#93a2ac;font-size:14px}.odds-list{border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:6px 0;margin:15px 0}.odds-list>div{display:flex;justify-content:space-between;padding:5px 2px;font:9px var(--mono)}.odds-list b{color:#e7edf2}.odds-list .odds-total{border-top:1px solid var(--line);margin-top:4px;padding-top:9px;color:#acb8c1}.odds-total b{color:var(--cyan)}#cases-section .page-heading{margin-top:14px}
+.empty-state {
+  grid-column: 1/-1;
+  min-height: 220px;
+  border: 1px solid var(--line);
+  background: linear-gradient(135deg, #121b27, #0c111a);
+  padding: 28px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+}
+.empty-state h3 {
+  font-size: 29px;
+  margin: 0 0 4px;
+}
+.empty-state p:not(.eyebrow) {
+  color: #93a2ac;
+  font-size: 14px;
+}
+.odds-list {
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  padding: 6px 0;
+  margin: 15px 0;
+}
+.odds-list > div {
+  display: flex;
+  justify-content: space-between;
+  padding: 5px 2px;
+  font: 9px var(--mono);
+}
+.odds-list b {
+  color: #e7edf2;
+}
+.odds-list .odds-total {
+  border-top: 1px solid var(--line);
+  margin-top: 4px;
+  padding-top: 9px;
+  color: #acb8c1;
+}
+.odds-total b {
+  color: var(--cyan);
+}
+#cases-section .page-heading {
+  margin-top: 14px;
+}

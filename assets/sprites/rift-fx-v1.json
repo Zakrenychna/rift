@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "grid": {
+    "columns": 4,
+    "rows": 4
+  },
+  "blend": "additive",
+  "background": "black; invisible with additive blending",
+  "variants": {
+    "512": {
+      "file": "rift-fx-512-v1.webp",
+      "width": 512,
+      "height": 512,
+      "bytes": 23578,
+      "tileSize": 128
+    },
+    "1024": {
+      "file": "rift-fx-1024-v1.webp",
+      "width": 1024,
+      "height": 1024,
+      "bytes": 59634,
+      "tileSize": 256
+    }
+  },
+  "sequences": {
+    "muzzle": {
+      "start": 0,
+      "count": 4
+    },
+    "impact": {
+      "start": 4,
+      "count": 4
+    },
+    "voidBurst": {
+      "start": 8,
+      "count": 4
+    },
+    "shard": {
+      "start": 12,
+      "count": 1
+    },
+    "spark": {
+      "start": 13,
+      "count": 1
+    },
+    "halo": {
+      "start": 14,
+      "count": 1
+    },
+    "wisp": {
+      "start": 15,
+      "count": 1
+    }
+  }
+}

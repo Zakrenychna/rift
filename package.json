@@ -1,0 +1,32 @@
+{
+  "name": "rift",
+  "version": "1.0.0",
+  "description": "A browser based, single player sci-fi FPS arena built with Three.js.",
+  "main": "index.js",
+  "scripts": {
+    "dev": "node server.js",
+    "start": "node server.js",
+    "test": "node --test tests/systems.test.js tests/bots.test.js",
+    "test:browser": "playwright test",
+    "assets:sprites": "node scripts/build-sprites.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Zakrenychna/rift.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/Zakrenychna/rift/issues"
+  },
+  "homepage": "https://github.com/Zakrenychna/rift#readme",
+  "dependencies": {
+    "three": "^0.161.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2",
+    "sharp": "^0.35.6"
+  }
+}

@@ -1,37 +1,1181 @@
-import {weapons,skins,cases,colors} from './data.js';
-import {RiftWorld} from './game.js';
-
-const SAVE_KEY='rift.save.v1';
-const emptySave=()=>({version:1,coins:2500,crystals:120,level:1,xp:0,kills:0,shots:0,hits:0,owned:[],equipped:{},claimed:[],shopSeed:Math.floor(Date.now()/86400000),name:'PLAYER ONE',settings:{quality:'high'}});
-function load(){try{const s=JSON.parse(localStorage.getItem(SAVE_KEY));if(!s||s.version!==1) return emptySave();const d=emptySave();return {...d,...s,owned:Array.isArray(s.owned)?s.owned:[],claimed:Array.isArray(s.claimed)?s.claimed:[],equipped:s.equipped&&typeof s.equipped==='object'?s.equipped:{},settings:s.settings||d.settings};}catch{return emptySave();}}
-let state=load();state.shopSeed=Math.floor(Date.now()/86400000);const $=s=>document.querySelector(s);const $$=s=>[...document.querySelectorAll(s)];const save=()=>{state.level=Math.floor(state.xp/1000)+1;localStorage.setItem(SAVE_KEY,JSON.stringify(state));refreshHeader();};
-const weaponOf=id=>skins.find(x=>x.id===id);
-const owned=id=>state.owned.includes(id);
-const money=(x,cur='coins')=>`${cur==='crystals'?'✦':'◈'} ${x.toLocaleString()}`;
-function refreshHeader(){$('#coins').textContent=state.coins.toLocaleString();$('#crystals').textContent=state.crystals.toLocaleString();$('#level').textContent=String(state.level).padStart(2,'0');$('#profile-level').textContent=String(state.level).padStart(2,'0');$('#owned-count').textContent=state.owned.length;$('#stat-skins').textContent=String(state.owned.length).padStart(2,'0');$('#stat-total').textContent=String(skins.length).padStart(3,'0');$('#completion-text').textContent=`${Math.floor(state.owned.length/skins.length*100)}%`;$('#completion-bar').style.width=`${state.owned.length/skins.length*100}%`;$('#stat-kills').textContent=String(state.kills).padStart(3,'0');$('#stat-accuracy').innerHTML=`${state.shots?Math.round(state.hits/state.shots*100):0}<span>%</span>`;$('#career-xp').textContent=String(state.xp).padStart(3,'0');$('#pass-level').textContent=String(state.level).padStart(2,'0');$('#xp-text').textContent=`${state.xp%1000} / 1,000 XP`;const width=state.xp%1000/10;$('#pass-bar').style.width=`${width}%`;$('#profile-xp').style.width=`${width}%`;$('#fav-weapon').textContent=game?.weapon||'PLASMA AR';$('#profile-name').textContent=state.name;$('#stat-kills').title='Targets eliminated';renderInventory();renderArchive();renderPass();}
-let currentPage='home',activeGame=false,game;
-const classOf=w=>Object.entries(weapons).find(([,v])=>v.includes(w))?.[0]||'primary';
-const glyphFor=t=>({primary:'⌁',secondary:'◈',melee:'ϟ',utility:'✦'})[t]||'⌁';
-function card(item,mode='shop') {const isOwned=owned(item.id),buy=mode==='shop'&&!isOwned&&item.rarity!=='Contraband',inspect=mode==='shop'&&!isOwned&&!buy;return `<article class="product-card"><div class="product-art" style="--art:${colors[item.rarity]||'#62ecff'}"><span class="weapon-silhouette">${glyphFor(item.type)}</span><span class="art-class">${item.weapon.toUpperCase()}</span><span class="art-index">${item.collection}</span></div><div class="card-copy"><div class="card-kicker"><span>${item.collection}</span><b class="rarity-${item.rarity.toLowerCase()}">${item.rarity.toUpperCase()}</b></div><h3>${item.name}</h3><div class="card-sub">${item.weapon.toUpperCase()} // ${item.type.toUpperCase()}</div><div class="card-foot"><span class="price ${item.currency==='crystals'?'crystal':''}">${buy?money(item.price,item.currency):isOwned?'OWNED':inspect?'RELIC // ARCHIVE ONLY':'LOCKED'}</span><button class="card-button" data-action="${buy?'buy':isOwned?'equip':'inspect'}" data-id="${item.id}">${buy?'ACQUIRE':isOwned?(state.equipped[item.weapon]===item.id?'EQUIPPED':'EQUIP'):'INSPECT'}</button></div></div></article>`;}
-function bindCards(container){$(container).onclick=e=>{const b=e.target.closest('[data-action]');if(!b)return;const item=weaponOf(b.dataset.id);if(!item)return;if(b.dataset.action==='buy')purchase(item);if(b.dataset.action==='equip')equip(item);if(b.dataset.action==='inspect')showSkin(item);};}
-function purchase(item){if(owned(item.id)){toast('Already in your collection.');return;}if(item.rarity==='Contraband'||item.price===0){toast('This relic is preserved in the archive.');return;}if(state[item.currency]<item.price){toast(`Not enough ${item.currency==='crystals'?'Rift Crystals':'Rift Coins'}.`);return;}modal(`<p class="eyebrow">PURCHASE CONFIRMATION // NEXUS EXCHANGE</p><h3>ACQUIRE ${item.name.toUpperCase()}?</h3><p>${item.rarity} ${item.collection} skin for ${item.weapon}.<br>Cost: <b class="${item.currency==='crystals'?'rarity-divine':'price'}">${money(item.price,item.currency)}</b></p><button class="button primary" id="confirm-buy">CONFIRM ACQUISITION <b>↗</b></button><button class="button ghost" id="cancel-modal">CANCEL</button>`);$('#confirm-buy').onclick=()=>{if(state[item.currency]<item.price){closeModal();toast('Balance changed. Purchase cancelled.');return;}state[item.currency]-=item.price;state.owned.push(item.id);state.xp+=40;save();closeModal();toast(`${item.name} added to your armory.`);renderShop();};$('#cancel-modal').onclick=closeModal;}
-function equip(item){state.equipped[item.weapon]=item.id;if(game&&game.weapon===item.weapon)game.setSkin(item);save();toast(`${item.name} equipped to ${item.weapon}.`);renderInventory();}
-function showSkin(item){modal(`<div class="case-reveal"><p class="eyebrow">ARCHIVE ENTRY // ${item.collection}</p><span class="weapon-silhouette" style="--art:${colors[item.rarity]}">${glyphFor(item.type)}</span><h3>${item.name}</h3><p><b class="rarity-${item.rarity.toLowerCase()}">${item.rarity.toUpperCase()}</b> · ${item.weapon}<br>${item.id==='Plasma AR:THE LAST ARTIFACT'?'A fragmented relic older than the first breach.':`${item.collection} // ${item.type.toUpperCase()} SERIES`}</p><button class="button ghost" id="cancel-modal">CLOSE ARCHIVE</button></div>`);$('#cancel-modal').onclick=closeModal;}
-function modal(html){$('#modal-content').innerHTML=html;$('#modal').classList.remove('hidden');}function closeModal(){$('#modal').classList.add('hidden');}
-function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('show');clearTimeout(toast.timer);toast.timer=setTimeout(()=>t.classList.remove('show'),2400);}
-function renderShop(filter='all'){const curated=skins.filter(s=>s.rarity!=='Contraband').sort((a,b)=>b.price-a.price);let items=curated.slice(0,8);if(filter==='contraband')items=skins.filter(s=>s.rarity==='Contraband');else if(filter!=='all'&&filter!=='daily')items=curated.filter(s=>s.rarity.toLowerCase()===filter).slice(0,12);if(filter==='daily')items=curated.filter((_,i)=>(i+state.shopSeed)%13<2).slice(0,8);$('#shop-grid').innerHTML=items.map(s=>card(s,'shop')).join('');bindCards('#shop-grid');}
-function renderInventory(filter='all'){if(!$('#inventory-grid'))return;let items=state.owned.map(weaponOf).filter(Boolean);if(filter!=='all')items=items.filter(s=>s.type===filter);$('#inventory-grid').innerHTML=items.length?items.map(s=>card(s,'inventory')).join(''):`<div class="empty-state"><p class="eyebrow">ARMORY // NOTHING EQUIPPED</p><h3>YOUR NEXT FIND IS OUT THERE.</h3><p>Explore the shop or open a case to add a skin.</p><button class="button primary" data-page="shop">VISIT THE EXCHANGE <b>↗</b></button></div>`;bindCards('#inventory-grid');}
-function renderArchive(){if(!$('#archive-grid'))return;let q=$('#skin-search').value.toLowerCase(),type=$('#weapon-filter').value,rare=$('#rarity-filter').value.toLowerCase();const items=skins.filter(s=>(!q||`${s.name} ${s.weapon} ${s.collection}`.toLowerCase().includes(q))&&(type==='all'||s.type===type)&&(rare==='all'||s.rarity.toLowerCase()===rare));$('#archive-grid').innerHTML=items.map(s=>`<div class="skin-row" data-id="${s.id}" style="--art:${colors[s.rarity]}"><span class="skin-glyph">${glyphFor(s.type)}</span><span class="skin-row-copy"><small>${s.weapon.toUpperCase()} · ${s.collection}</small><b>${s.name}${owned(s.id)?' ✓':''}</b><i class="rarity-${s.rarity.toLowerCase()}">${s.rarity.toUpperCase()}</i></span></div>`).join('');$('#archive-grid').querySelectorAll('.skin-row').forEach(r=>r.onclick=()=>showSkin(weaponOf(r.dataset.id)));}
-function renderPass(){const host=$('#tier-track');if(!host)return;host.innerHTML=Array.from({length:100},(_,i)=>{let tier=i+1,ready=state.xp>=tier*1000,claim=state.claimed.includes(tier),premium=tier%5===0;let reward=tier===100?'AFTERLIGHT RELIC':tier%10===0?'WEAPON SKIN':tier%5===0?'CHARM / TITLE':'RIFT COINS';return `<div class="tier-card ${premium?'premium':''} ${ready&&!claim?'claimable':''}"><small>${String(tier).padStart(2,'0')} ${premium?'✦ PREMIUM':'FREE'}</small><span class="tier-icon">${tier===100?'✧':tier%10===0?'⌁':tier%5===0?'◈':'✦'}</span><b>${reward}</b>${ready&&!claim?`<button data-tier="${tier}">CLAIM</button>`:''}${claim?'<button disabled>CLAIMED</button>':''}</div>`;}).join('');host.querySelectorAll('[data-tier]').forEach(b=>b.onclick=()=>claimTier(+b.dataset.tier));}
-function claimTier(t){if(state.claimed.includes(t)||state.xp<t*1000)return;state.claimed.push(t);if(t%10===0){const item=skins.find(s=>!owned(s.id)&&s.rarity==='Legendary');if(item)state.owned.push(item.id);}else state.coins+=t%5===0?150:50;state.xp+=15;save();toast(`Tier ${t} reward claimed.`);}
-function navigate(page){if(!$('#page-'+page))return;currentPage=page;$$('.page').forEach(p=>p.classList.remove('active'));$('#page-'+page).classList.add('active');$$('.nav-item').forEach(b=>b.classList.toggle('active',b.dataset.page===page));if(page==='shop')renderShop();if(page==='inventory')renderInventory();if(page==='collection')renderArchive();if(page==='pass')renderPass();$('#location-label').textContent=page==='home'?(activeGame?'NEXUS RANGE':'NEXUS LOBBY'):page.toUpperCase();}
-function startRange(){activeGame=true;game.setRange(true);navigate('home');$('#location-label').textContent='NEXUS RANGE';$('#game-hud').classList.remove('hidden');$('#weapon-name-hud').textContent=game.weapon.toUpperCase();$('#weapon-class-label').textContent=`${classOf(game.weapon).toUpperCase()} // TRAINING`;document.exitPointerLock?.();game.renderer.domElement.requestPointerLock();toast('Range loaded. Click to fire · Q to choose weapon · Esc to unlock cursor.');}
-function leaveRange(){activeGame=false;game.setRange(false);$('#game-hud').classList.add('hidden');$('#weapon-picker').classList.add('hidden');document.exitPointerLock?.();navigate('home');$('#location-label').textContent='NEXUS LOBBY';}
-function picker(type='primary'){$('#weapon-picker').classList.remove('hidden');renderWeaponList(type);document.exitPointerLock?.();}
-function renderWeaponList(type){$$('.picker-tabs button').forEach(b=>b.classList.toggle('active',b.dataset.class===type));$('#weapon-list').innerHTML=weapons[type].map((w,i)=>`<button class="weapon-option ${game.weapon===w?'selected':''}" data-weapon="${w}"><span>${glyphFor(type)}</span><small>${String(i+1).padStart(2,'0')} // ${type.toUpperCase()}</small><b>${w.toUpperCase()}</b></button>`).join('');$('#weapon-list').querySelectorAll('.weapon-option').forEach(b=>b.onclick=()=>{game.setWeapon(b.dataset.weapon);game.setSkin(weaponOf(state.equipped[b.dataset.weapon]));$('#weapon-name-hud').textContent=b.dataset.weapon.toUpperCase();$('#weapon-class-label').textContent=`${type.toUpperCase()} // TRAINING`;$('#weapon-picker').classList.add('hidden');document.querySelector('#world canvas').requestPointerLock();});}
-function caseSection(){const anchor=$('#shop-grid').parentElement;const old=$('#cases-section');if(old)old.remove();const sec=document.createElement('section');sec.id='cases-section';sec.innerHTML=`<div class="page-heading" style="margin-top:12px"><div><p class="eyebrow">TRANSPARENT ODDS // NO REAL-MONEY PAYMENTS</p><h2>SKIN <span>CASES</span></h2></div><div class="heading-note">ALL REWARDS ARE COSMETIC<br>ODDS SHOWN BEFORE OPENING</div></div><div class="product-grid" id="case-grid"></div>`;anchor.after(sec);$('#case-grid').innerHTML=cases.map((c,i)=>`<article class="product-card"><div class="product-art" style="--art:${c.color};background:radial-gradient(ellipse,${c.color}55,transparent 65%),linear-gradient(135deg,#182033,#10141f)"><span class="weapon-silhouette" style="color:${c.color}">⬡</span><span class="art-class">CASE // ${String(i+1).padStart(2,'0')}</span><span class="art-index">10 COSMETIC TIERS</span></div><div class="card-copy"><div class="card-kicker"><span>RIFT EXCHANGE</span><b style="color:${c.color}">CASE</b></div><h3>${c.name}</h3><div class="card-sub">CONTAINS A RANDOM COSMETIC</div><div class="card-foot"><span class="price">${money(c.price)}</span><button class="card-button" data-case="${i}">VIEW ODDS</button></div></div></article>`).join('');$('#case-grid').querySelectorAll('[data-case]').forEach(b=>b.onclick=()=>openCase(+b.dataset.case));}
-const odds=[['Common',55],['Uncommon',25],['Rare',12],['Epic',5],['Legendary',2],['Mythical',.7],['Divine',.25],['Contraband',.05]];
-function openCase(i){const c=cases[i];modal(`<p class="eyebrow">${c.name.toUpperCase()} // EXACT DROP CHANCES</p><h3>OPEN CASE</h3><p>Rift Coins only. Every item is cosmetic. Reward chances are selected from these published rarity odds:</p><div class="odds-list">${odds.map(([r,n])=>`<div><span class="rarity-${r.toLowerCase()}">${r.toUpperCase()}</span><b>${n}%</b></div>`).join('')}<div class="odds-total"><span>TOTAL</span><b>100%</b></div></div><p>Cost: <b class="price">${money(c.price)}</b> · Current balance: ${money(state.coins)}</p><button class="button primary" id="case-confirm">OPEN CASE <b>↗</b></button><button class="button ghost" id="cancel-modal">KEEP MY COINS</button>`);$('#cancel-modal').onclick=closeModal;$('#case-confirm').onclick=()=>{if(state.coins<c.price){closeModal();toast('Not enough Rift Coins.');return;}state.coins-=c.price;const roll=Math.random()*100;let sum=0,chosen='Common';for(const [r,n] of odds){sum+=n;if(roll<sum){chosen=r;break;}}const pool=skins.filter(s=>s.rarity===chosen&&s.rarity!=='Contraband');const item=pool[Math.floor(Math.random()*pool.length)];const duplicate=item?owned(item.id):false;if(item&&!duplicate)state.owned.push(item.id);state.xp+=30;save();modal(`<div class="case-reveal"><p class="eyebrow">CASE OPENED // ${c.name.toUpperCase()}</p><span class="weapon-silhouette" style="--art:${colors[item?.rarity]||c.color}">${glyphFor(item?.type||'primary')}</span><p class="rarity-${(item?.rarity||'common').toLowerCase()}">${(item?.rarity||'Common').toUpperCase()}</p><h3>${item?.name||'FIELD ISSUE'}</h3><p>${item?.weapon||'Rift'} // ${item?.collection||'Nexus Supply'}<br>${duplicate?'Already owned — duplicate converted into +50 Rift Coins.':'Added to your collection.'}</p><button class="button primary" id="equip-drop">EQUIP ITEM <b>↗</b></button><button class="button ghost" id="cancel-modal">CONTINUE</button></div>`);if(item&&duplicate){state.coins+=50;save();}$('#equip-drop').onclick=()=>{if(item)equip(item);closeModal();};$('#cancel-modal').onclick=closeModal;};}
-function wire(){document.body.addEventListener('click',e=>{const n=e.target.closest('[data-page]');if(n){if(activeGame&&n.dataset.page!=='home')leaveRange();navigate(n.dataset.page);}});$('#enter-range').onclick=startRange;$('#explore').onclick=()=>{document.querySelector('#world canvas').requestPointerLock();toast('Explore the Nexus with WASD. Walk to the glowing RANGE gate to begin training.');};$('#exit-range').onclick=leaveRange;$('#close-picker').onclick=()=>{$('#weapon-picker').classList.add('hidden');if(activeGame)document.querySelector('#world canvas').requestPointerLock();};$('#skin-search').oninput=renderArchive;$('#weapon-filter').onchange=renderArchive;$('#rarity-filter').onchange=renderArchive;$('#shop-tabs').onclick=e=>{const b=e.target.closest('.tab');if(!b)return;$$('#shop-tabs .tab').forEach(x=>x.classList.toggle('active',x===b));renderShop(b.dataset.filter);};$('#inventory-tabs').onclick=e=>{const b=e.target.closest('.tab');if(!b)return;$$('#inventory-tabs .tab').forEach(x=>x.classList.toggle('active',x===b));renderInventory(b.dataset.filter);};$$('.picker-tabs button').forEach(b=>b.onclick=()=>renderWeaponList(b.dataset.class));$('#claim-pass').onclick=()=>{const b=$('#tier-track button:not([disabled])');if(b)b.click();else toast('No rewards ready yet. Earn XP in practice.');};$('#earn-xp').onclick=startRange;$('#edit-name').onclick=()=>{modal(`<p class="eyebrow">OPERATOR FILE // IDENTITY</p><h3>EDIT CALLSIGN</h3><input id="name-input" maxlength="16" value="${state.name}" style="width:100%;background:#080d16;border:1px solid #566877;padding:12px;color:white;font:15px var(--mono)"><button class="button primary" id="save-name">SAVE CALLSIGN <b>↗</b></button><button class="button ghost" id="cancel-modal">CANCEL</button>`);$('#save-name').onclick=()=>{state.name=$('#name-input').value.replace(/[^a-z0-9 _-]/gi,'').trim().slice(0,16).toUpperCase()||'PLAYER ONE';save();closeModal();toast('Callsign updated.');};$('#cancel-modal').onclick=closeModal;};$('#modal').onclick=e=>{if(e.target.classList.contains('modal-backdrop'))closeModal();};document.addEventListener('keydown',e=>{if(e.code==='KeyQ'&&activeGame)picker(classOf(game.weapon));if(e.code==='Escape'&&!$('#weapon-picker').classList.contains('hidden'))$('#weapon-picker').classList.add('hidden');if(e.code==='Digit1'&&activeGame){game.setWeapon('Plasma AR');game.setSkin(weaponOf(state.equipped['Plasma AR']));$('#weapon-name-hud').textContent='PLASMA AR';}if(e.code==='Digit2'&&activeGame){game.setWeapon('Magnum');game.setSkin(weaponOf(state.equipped.Magnum));$('#weapon-name-hud').textContent='MAGNUM';}if(e.code==='KeyF'&&activeGame)game.reload();});}
-
-game=new RiftWorld((killed,damage)=>{state.hits++;state.xp+=3;if(killed){state.kills++;state.xp+=20;toast('TARGET ELIMINATED  +20 XP');}save();$('#target-count').textContent=String(state.kills).padStart(3,'0');$('#damage-count').textContent=String(damage).padStart(3,'0');$('#hud-accuracy').textContent=`${Math.round(state.hits/state.shots*100)}%`;$('.hit-marker').classList.remove('show');void $('.hit-marker').offsetWidth;$('.hit-marker').classList.add('show');});game.weapon='Plasma AR';if(state.equipped[game.weapon])game.setSkin(weaponOf(state.equipped[game.weapon]));game.onShot=()=>{state.shots++;save();$('#ammo-count').textContent=String(30-(state.shots%30)).padStart(2,'0');$('#hud-accuracy').textContent=`${Math.round(state.hits/state.shots*100)}%`;};wire();refreshHeader();renderShop();renderInventory();renderArchive();renderPass();caseSection();setInterval(()=>{const now=new Date(),seconds=86399-(now.getHours()*3600+now.getMinutes()*60+now.getSeconds());$('#shop-timer').textContent=`${String(Math.floor(seconds/3600)).padStart(2,'0')}:${String(Math.floor(seconds%3600/60)).padStart(2,'0')}:${String(seconds%60).padStart(2,'0')}`;},1000);
+import {
+  weapons,
+  skins,
+  cases,
+  colors,
+  rarity,
+  collections,
+  skinById,
+} from "./data.js";
+import { weaponData } from "./weaponData.js";
+import { RiftWorld } from "./game.js";
+import { Preview } from "./previews.js";
+import {
+  loadSave,
+  writeSave,
+  levelOf,
+  TEST_BALANCE,
+  validateSave,
+} from "./saveSystem.js";
+import {
+  purchase,
+  openCase,
+  dailyOffers,
+  claimTier,
+  tierReward,
+  milestones,
+  record,
+} from "./economy.js";
+import { SimulatedTrade } from "./trading.js";
+const $ = (s) => document.querySelector(s),
+  $$ = (s) => [...document.querySelectorAll(s)];
+const esc = (s) =>
+  String(s).replace(
+    /[&<>"']/g,
+    (c) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
+        c
+      ],
+  );
+const money = (n, c = "coins") =>
+  `${c === "crystals" ? "✦" : "◈"} ${n.toLocaleString()}`;
+const own = (id) => state.owned.includes(id),
+  itemName = (id) => skinById(id)?.name || id;
+let state = loadSave(),
+  game,
+  currentPage = "home",
+  session = false,
+  inventoryTab = "all",
+  shopTab = "all",
+  saveTimer,
+  trade,
+  caseBusy = false,
+  drillEnd = 0,
+  drillKills = 0,
+  previousFocus;
+let preview, iconRenderer;
+function toast(text) {
+  $("#toast").textContent = text;
+  $("#toast").classList.add("show");
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => $("#toast").classList.remove("show"), 3200);
+}
+function persist(immediate = true) {
+  clearTimeout(saveTimer);
+  if (immediate) {
+    if (!writeSave(state))
+      toast("Save storage unavailable. Export a backup in Settings.");
+  } else saveTimer = setTimeout(() => writeSave(state), 500);
+  header();
+}
+function commit() {
+  const rewards = milestones(state);
+  if (game) game.masterInspect = state.milestones.includes("weapon");
+  persist();
+  if (rewards.length) toast("Milestone unlocked: " + rewards.join(", "));
+  renderCurrent();
+}
+function guard(fn) {
+  try {
+    return fn();
+  } catch (e) {
+    toast(e.message);
+    return null;
+  }
+}
+function modal(html) {
+  previousFocus = document.activeElement;
+  document.exitPointerLock?.();
+  preview.stop();
+  $("#modal-content").innerHTML =
+    `<button class="modal-close" aria-label="Close dialog" ${caseBusy ? "disabled" : ""}>×</button>` +
+    html;
+  $("#modal").classList.remove("hidden");
+  $("#modal .modal-close").onclick = closeModal;
+  setTimeout(
+    () =>
+      $("#modal-content button:not([disabled]), #modal-content input")?.focus(),
+    30,
+  );
+}
+function closeModal() {
+  if (caseBusy || (game?.inArena && game.arena.finished)) return;
+  preview.stop();
+  $("#modal").classList.add("hidden");
+  previousFocus?.focus?.();
+}
+function header() {
+  $("#coins").textContent = state.coins.toLocaleString();
+  $("#crystals").textContent = state.crystals.toLocaleString();
+  $("#level").textContent = String(levelOf(state)).padStart(2, "0");
+  $("#owned-count").textContent = state.owned.length;
+  $("#completion-text").textContent =
+    `${Math.floor((state.owned.length / skins.length) * 100)}%`;
+  $("#completion-bar").style.width =
+    `${(state.owned.length / skins.length) * 100}%`;
+}
+function addUI() {
+  $("#enter-range").insertAdjacentHTML(
+    "beforebegin",
+    '<button class="button primary" id="play-bots">PLAY VS BOTS <b>3v3</b></button>',
+  );
+  $("#enter-range").classList.replace("primary", "ghost");
+  $("#game-hud").insertAdjacentHTML(
+    "beforeend",
+    '<div id="arena-hud" class="hidden"><div id="arena-score"></div><div id="arena-health"></div><div id="arena-feed"></div><div id="arena-death" class="hidden"></div><div id="arena-board" class="hidden"></div></div><div id="damage-vignette"></div>',
+  );
+  $(".collection-aside").insertAdjacentHTML(
+    "beforeend",
+    '<label class="select-wrap"><span>UNLOCK SOURCE</span><select id="source-filter"><option value="all">All sources</option><option value="case">Case reward pool</option><option value="pass">Battle Pass exclusives</option><option value="retired">Retired</option></select></label>',
+  );
+  $(".main-nav").insertAdjacentHTML(
+    "beforeend",
+    '<button class="nav-item" data-page="trade">TRADE <i>06</i></button>',
+  );
+  $("#page-inventory .tabs").insertAdjacentHTML(
+    "beforeend",
+    '<button class="tab" data-filter="charms">CHARMS</button><button class="tab" data-filter="titles">TITLES</button><button class="tab" data-filter="backgrounds">BACKGROUNDS</button>',
+  );
+  $("#page-inventory .tabs").insertAdjacentHTML(
+    "afterend",
+    '<div class="filter-row"><input id="inventory-search" placeholder="Search your armory" aria-label="Search inventory"><select id="inventory-rarity" aria-label="Inventory rarity"><option value="all">All rarities</option>' +
+      rarity.map((r) => `<option>${r}</option>`).join("") +
+      '</select><select id="inventory-sort" aria-label="Sort inventory"><option value="recent">Recently acquired</option><option value="alpha">Alphabetical</option><option value="duplicates">Duplicates</option></select></div>',
+  );
+  $(".collection-aside").insertAdjacentHTML(
+    "beforeend",
+    '<label class="select-wrap"><span>COLLECTION</span><select id="collection-filter"><option value="all">All collections</option>' +
+      [...new Set(skins.map((s) => s.collection))]
+        .map((c) => `<option>${c}</option>`)
+        .join("") +
+      '</select></label><label class="select-wrap"><span>SORT</span><select id="archive-sort"><option value="weapon">Weapon</option><option value="rarity">Rarity</option><option value="name">Name</option></select></label><div id="milestone-list"></div>',
+  );
+  $("#weapon-filter").insertAdjacentHTML(
+    "beforeend",
+    Object.values(weapons)
+      .flat()
+      .map((w) => `<option value="${w}">${w}</option>`)
+      .join(""),
+  );
+  $("#shop-tabs").insertAdjacentHTML(
+    "beforeend",
+    '<button class="tab" data-filter="seasonal">SEASONAL</button>',
+  );
+  $("#page-pass .page-heading").insertAdjacentHTML(
+    "afterend",
+    '<div class="premium-row"><span>Free rewards each ordinary tier. Premium track at every fifth tier.</span><button id="premium-pass" class="card-button">UNLOCK PREMIUM · ✦ 1,500</button></div>',
+  );
+  $("#page-profile").insertAdjacentHTML(
+    "beforeend",
+    '<div id="profile-custom" class="profile-custom"></div><div id="profile-history"></div>',
+  );
+  $(".shell").insertAdjacentHTML(
+    "beforeend",
+    '<section class="page content-page" id="page-trade"><div class="page-heading"><div><p class="eyebrow">LOCAL SIMULATION // FICTIONAL PLAYERS</p><h2>RIFT <span>TRADING</span></h2></div></div><p>Practice a protected exchange with a fictional operator. No online players or real marketplace are connected.</p><div id="trade-content"></div></section>',
+  );
+  $("#weapon-picker .picker-tabs").insertAdjacentHTML(
+    "afterend",
+    '<label class="practice-skins">TEST COSMETIC <select id="practice-skin"></select></label><div class="practice-tools"><button id="start-drill" class="card-button">START 60s ACCURACY DRILL</button><button id="reset-stats" class="card-button">RESET SESSION STATS</button></div>',
+  );
+  $("#weapon-picker .picker-foot").textContent =
+    "Q / ESC CLOSE · R RELOAD · I INSPECT · CTRL CROUCH / SLIDE · TEST SKINS LEAVE OWNERSHIP UNCHANGED";
+  $("#artifact-thumb").src = iconRenderer.icon(
+    skinById("Plasma AR:THE LAST ARTIFACT"),
+  );
+}
+function image(item) {
+  return `<img class="model-thumb" loading="lazy" src="${iconRenderer.icon(item)}" alt="${esc(item.name)} 3D model">`;
+}
+function card(item) {
+  const owned = own(item.id),
+    equipped = state.equipped[item.weapon] === item.id;
+  return `<article class="product-card rarity-card-${item.rarity.toLowerCase()}" style="--art:${colors[item.rarity]}"><button class="product-art preview-button" data-action="preview" data-id="${esc(item.id)}" aria-label="Preview ${esc(item.name)}">${image(item)}<span class="art-class">${esc(item.weapon)}</span><span class="art-index">${item.rarity.toUpperCase()}</span></button><div class="card-copy"><div class="card-kicker"><span>${item.collection}</span><b style="color:${colors[item.rarity]}">${item.rarity.toUpperCase()}</b></div><h3>${esc(item.name)}</h3><div class="card-sub">${esc(item.weapon)} // ${item.type.toUpperCase()} ${state.duplicates[item.id] ? `· +${state.duplicates[item.id]} DUPLICATES` : ""}</div><div class="card-foot"><span class="price">${owned ? "OWNED" : money(item.price, item.currency)}</span><button class="card-button" data-action="${owned ? (equipped ? "unequip" : "equip") : "buy"}" data-id="${esc(item.id)}">${owned ? (equipped ? "UNEQUIP" : "EQUIP") : "ACQUIRE"}</button></div></div></article>`;
+}
+function bindCards(host) {
+  host.onclick = (e) => {
+    const b = e.target.closest("[data-action]");
+    if (!b) return;
+    const item = skinById(b.dataset.id);
+    if (!item) return;
+    if (b.dataset.action === "preview") showSkin(item);
+    if (b.dataset.action === "buy") confirmBuy(item);
+    if (b.dataset.action === "equip") equip(item);
+    if (b.dataset.action === "unequip") {
+      delete state.equipped[item.weapon];
+      if (game.weapon === item.weapon) game.setSkin();
+      commit();
+      toast("Stock appearance equipped.");
+    }
+  };
+}
+function confirmBuy(item) {
+  if (item.rarity === "Unobtainable")
+    return toast("This retired skin is preview-only.");
+  modal(
+    `<p class="eyebrow">PURCHASE CONFIRMATION // TEST CURRENCY</p><h3>${esc(item.name)}</h3><p>${item.rarity} · ${esc(item.weapon)}<br>Cost: ${money(item.price, item.currency)}<br>Balance after purchase: ${money(Math.max(0, state[item.currency] - item.price), item.currency)}</p><button class="button primary" id="confirm-buy">CONFIRM ACQUISITION</button><button class="button ghost" id="cancel-modal">CANCEL</button>`,
+  );
+  $("#cancel-modal").onclick = closeModal;
+  $("#confirm-buy").onclick = () => {
+    if (guard(() => purchase(state, item.id))) {
+      commit();
+      closeModal();
+      toast(item.name + " added to your armory.");
+    }
+  };
+}
+function equip(item) {
+  if (!own(item.id))
+    return toast("Acquire this skin to equip it outside practice.");
+  state.equipped[item.weapon] = item.id;
+  state.favorites.skin = item.id;
+  if (game.weapon === item.weapon) game.setSkin(item);
+  commit();
+  toast(item.name + " equipped.");
+}
+function showSkin(item) {
+  modal(
+    `<p class="eyebrow">${item.collection} // ${item.rarity.toUpperCase()}</p><h3>${esc(item.name)}</h3><div id="live-preview" class="live-preview" style="--art:${colors[item.rarity]}"></div><p>${esc(item.weapon)} · ${item.type.toUpperCase()}<br>${collections.find((c) => c.name === item.collection)?.description || (item.name === "THE LAST ARTIFACT" ? "An ancient core assembles its orbiting fragments around a weapon from before the first breach." : item.unlock)}<br><small>Drag to rotate. Cosmetic effects never change weapon stats.</small></p><div class="modal-actions"><button id="inspect-preview" class="button ghost">INSPECT</button><button id="test-skin" class="button primary">TEST IN RANGE</button>${own(item.id) ? '<button id="equip-preview" class="button ghost">EQUIP</button>' : ""}</div>`,
+  );
+  preview.mount($("#live-preview"), item);
+  $("#inspect-preview").onclick = () => preview.inspect();
+  $("#test-skin").onclick = () => {
+    closeModal();
+    startSession(true);
+    selectWeapon(item.weapon, item);
+  };
+  if ($("#equip-preview")) $("#equip-preview").onclick = () => equip(item);
+}
+function renderShop() {
+  let items;
+  if (shopTab === "all")
+    items = [
+      skinById("Plasma AR:THE LAST ARTIFACT"),
+      ...dailyOffers(state.shopEpoch).slice(0, 7),
+    ];
+  else if (shopTab === "daily") items = dailyOffers(state.shopEpoch);
+  else if (shopTab === "seasonal")
+    items = skins.filter((s) => s.collection === "ASCENSION").slice(0, 12);
+  else
+    items = skins
+      .filter((s) => s.rarity.toLowerCase() === shopTab && !s.passOnly)
+      .slice(0, 16);
+  $("#shop-grid").innerHTML = items.map(card).join("");
+  bindCards($("#shop-grid"));
+  if (!$("#cases-section")) renderCases();
+}
+function renderInventory() {
+  if (["charms", "titles", "backgrounds"].includes(inventoryTab)) {
+    $("#inventory-grid").innerHTML = state[inventoryTab].length
+      ? state[inventoryTab]
+          .map(
+            (item) =>
+              `<article class="cosmetic-card"><span>✧</span><h3>${esc(item)}</h3><button class="card-button" data-cosmetic="${esc(item)}">${(inventoryTab === "titles" ? state.title : inventoryTab === "backgrounds" ? state.background : state.charm) === item ? "EQUIPPED" : "EQUIP"}</button></article>`,
+          )
+          .join("")
+      : '<div class="empty-state">Earn these cosmetics through the RIFT Pass.</div>';
+    $$("[data-cosmetic]").forEach(
+      (b) =>
+        (b.onclick = () => {
+          state[
+            inventoryTab === "titles"
+              ? "title"
+              : inventoryTab === "backgrounds"
+                ? "background"
+                : "charm"
+          ] = b.dataset.cosmetic;
+          game.setCharm(state.charm);
+          commit();
+        }),
+    );
+    return;
+  }
+  const q = $("#inventory-search").value.toLowerCase(),
+    r = $("#inventory-rarity").value,
+    sort = $("#inventory-sort").value;
+  let items = state.owned
+    .slice()
+    .reverse()
+    .map(skinById)
+    .filter(Boolean)
+    .filter(
+      (s) =>
+        (inventoryTab === "all" || s.type === inventoryTab) &&
+        (r === "all" || s.rarity === r) &&
+        `${s.name} ${s.weapon}`.toLowerCase().includes(q),
+    );
+  if (sort === "alpha") items.sort((a, b) => a.name.localeCompare(b.name));
+  if (sort === "duplicates")
+    items = items.filter((s) => state.duplicates[s.id] > 0);
+  $("#inventory-grid").innerHTML = items.length
+    ? items.map(card).join("")
+    : '<div class="empty-state"><p class="eyebrow">YOUR PERSONAL ARMORY</p><h3>YOUR NEXT FIND IS OUT THERE.</h3><p>Acquire a cosmetic in the Exchange, or claim earned Pass rewards.</p><button class="button primary" data-page="shop">VISIT THE EXCHANGE ↗</button></div>';
+  bindCards($("#inventory-grid"));
+}
+function renderArchive() {
+  const q = $("#skin-search").value.toLowerCase(),
+    w = $("#weapon-filter").value,
+    r = $("#rarity-filter").value,
+    c = $("#collection-filter").value,
+    sort = $("#archive-sort").value;
+  const source = $("#source-filter").value;
+  const items = skins.filter(
+    (s) =>
+      (source === "all" ||
+        (source === "case" && s.rarity !== "Unobtainable" && !s.passOnly) ||
+        (source === "pass" && s.passOnly) ||
+        (source === "retired" && s.rarity === "Unobtainable")) &&
+      `${s.name} ${s.weapon} ${s.collection}`.toLowerCase().includes(q) &&
+      (w === "all" || s.type === w || s.weapon === w) &&
+      (r === "all" || s.rarity === r) &&
+      (c === "all" || s.collection === c),
+  );
+  items.sort((a, b) =>
+    sort === "rarity"
+      ? rarity.indexOf(b.rarity) - rarity.indexOf(a.rarity)
+      : sort === "weapon"
+        ? a.weapon.localeCompare(b.weapon)
+        : a.name.localeCompare(b.name),
+  );
+  $("#archive-grid").innerHTML = items
+    .map(
+      (s) =>
+        `<button class="skin-row" data-skin="${esc(s.id)}" style="--art:${colors[s.rarity]}"><span class="skin-glyph">${collections.find((c) => c.name === s.collection)?.symbol || "◇"}</span><span class="skin-row-copy"><small>${esc(s.weapon)} · ${s.collection}</small><b>${esc(s.name)}${own(s.id) ? " ✓" : ""}</b><i style="color:${colors[s.rarity]}">${s.rarity.toUpperCase()} // ${own(s.id) ? "OWNED" : "LOCKED"}</i></span></button>`,
+    )
+    .join("");
+  $$("[data-skin]").forEach(
+    (b) => (b.onclick = () => showSkin(skinById(b.dataset.skin))),
+  );
+  $("#milestone-list").innerHTML =
+    "<small>COLLECTION MILESTONES</small>" +
+    [
+      ["first", "First skin"],
+      ["galaxy", "10 Galaxy skins · Galaxy title"],
+      ["mythical", "25 Mythicals · Collector badge"],
+      ["weapon", "Complete a weapon · Master inspection"],
+      ["contraband", "All Contraband · Profile showcase"],
+      ["hundred", "100 skins · Archivist"],
+    ]
+      .map(
+        ([id, t]) => `<p>${state.milestones.includes(id) ? "✓" : "◇"} ${t}</p>`,
+      )
+      .join("");
+}
+function renderPass() {
+  const tier = Math.min(100, Math.floor(state.xp / 1000));
+  $("#pass-level").textContent = String(tier).padStart(2, "0");
+  $("#xp-text").textContent = `${state.xp % 1000} / 1,000 XP`;
+  $("#pass-bar").style.width = `${(state.xp % 1000) / 10}%`;
+  $("#premium-pass").textContent = state.premium
+    ? "PREMIUM ACTIVE"
+    : "UNLOCK PREMIUM · ✦ 1,500";
+  $("#premium-pass").disabled = state.premium;
+  $("#tier-track").innerHTML = Array.from({ length: 100 }, (_, i) => {
+    const t = i + 1,
+      r = tierReward(t),
+      claimed = state.claimed.includes(t),
+      premium = t % 5 === 0,
+      ready = state.xp >= t * 1000 && (!premium || state.premium);
+    return `<article class="tier-card ${premium ? "premium" : ""} ${ready && !claimed ? "claimable" : ""}"><small>${String(t).padStart(2, "0")} // ${premium ? "✦ PREMIUM" : "FREE"}</small><span class="tier-icon">${r.kind === "skin" ? "⌁" : r.kind === "coins" ? "◈" : "✧"}</span><b>${esc(r.label)}</b><button class="card-button" data-tier="${t}" ${claimed || !ready ? "disabled" : ""}>${claimed ? "CLAIMED" : ready ? "CLAIM" : premium && !state.premium ? "PREMIUM LOCK" : "EARN XP"}</button></article>`;
+  }).join("");
+  $$("[data-tier]").forEach(
+    (b) =>
+      (b.onclick = () => {
+        if (guard(() => claimTier(state, +b.dataset.tier))) {
+          commit();
+          toast("Pass reward claimed.");
+        }
+      }),
+  );
+}
+function renderProfile() {
+  let career = $("#arena-career");
+  if (!career) {
+    career = document.createElement("div");
+    career.id = "arena-career";
+    career.className = "arena-career";
+    $("#profile-custom").before(career);
+  }
+  const stats = state.arenaStats;
+  career.innerHTML = `BOT ARENA // <b>${stats.matches} MATCHES</b><b>${stats.wins} WINS</b><b>${stats.kills} K / ${stats.deaths} D</b>`;
+  $("#profile-name").textContent = state.name;
+  $("#profile-level").textContent = String(levelOf(state)).padStart(2, "0");
+  $("#profile-xp").style.width = `${(state.xp % 1000) / 10}%`;
+  $("#stat-kills").textContent = String(state.kills).padStart(3, "0");
+  $("#stat-accuracy").textContent =
+    (state.shots ? Math.round((state.hits / state.shots) * 100) : 0) + "%";
+  $("#stat-skins").textContent = state.owned.length;
+  $("#stat-total").textContent = skins.length;
+  $("#fav-weapon").textContent = state.favorites.weapon;
+  $("#career-xp").textContent = state.xp;
+  $(".profile-card>small").textContent = state.title;
+  $(".profile-art").style.background =
+    state.background === "nexus"
+      ? ""
+      : `radial-gradient(ellipse,#8a5dbe,#14283c)`;
+  $("#profile-custom").innerHTML =
+    `<h3>OPERATOR CUSTOMIZATION</h3><label>Title <select id="profile-title">${state.titles.map((t) => `<option ${state.title === t ? "selected" : ""}>${esc(t)}</option>`).join("")}</select></label><label>Background <select id="profile-background">${state.backgrounds.map((t) => `<option ${state.background === t ? "selected" : ""}>${esc(t)}</option>`).join("")}</select></label><label>Favorite weapon <select id="profile-favorite">${weaponData.map((w) => `<option ${state.favorites.weapon === w.name ? "selected" : ""}>${w.name}</option>`).join("")}</select></label><p>Favorite skin: ${esc(itemName(state.favorites.skin) || "None")}<br>Collection: ${((state.owned.length / skins.length) * 100).toFixed(1)}% · Equipped charm: ${esc(state.charm || "None")}</p>${state.milestones.includes("contraband") ? '<div class="collector-badge">✧ CONTRABAND CURATOR // COMPLETE SHOWCASE</div>' : ""}<div class="showcase-row">${state.owned
+      .map(skinById)
+      .filter((s) => s.rarity === "Contraband")
+      .slice(0, 4)
+      .map(
+        (s) =>
+          `<button class="showcase-item" data-showcase="${esc(s.id)}">${image(s)}${esc(s.name)}</button>`,
+      )
+      .join("")}</div>`;
+  $("#profile-title").onchange = (e) => {
+    state.title = e.target.value;
+    commit();
+  };
+  $("#profile-background").onchange = (e) => {
+    state.background = e.target.value;
+    commit();
+  };
+  $("#profile-favorite").onchange = (e) => {
+    state.favorites.weapon = e.target.value;
+    commit();
+  };
+  $$("[data-showcase]").forEach(
+    (b) => (b.onclick = () => showSkin(skinById(b.dataset.showcase))),
+  );
+  $("#profile-history").innerHTML =
+    '<h3>TRANSACTION & REWARD HISTORY</h3><div class="history-list">' +
+    state.history
+      .slice()
+      .reverse()
+      .slice(0, 30)
+      .map(
+        (h) =>
+          `<p><small>${new Date(h.time).toLocaleString()}</small> ${esc(h.text)}</p>`,
+      )
+      .join("") +
+    "</div>";
+}
+function renderTrade() {
+  const eligible = state.owned
+    .map(skinById)
+    .filter((s) => s.rarity !== "Unobtainable");
+  $("#trade-content").innerHTML =
+    `<div class="trade-banner"><span class="sim-avatar">N</span><div><p class="eyebrow">FICTIONAL OPERATOR // NOVA-07</p><h3>EXCHANGE A NEW SIGNAL.</h3><p>Items lock before final confirmation. Retired rewards are protected.</p></div><button id="trade-invite" class="button primary" ${eligible.length ? "" : "disabled"}>SIMULATED INVITATION</button></div>${eligible.length ? "" : "<p>Acquire a tradable skin in the shop to begin.</p>"}<h3>SIMULATED TRADE HISTORY</h3>${state.tradeHistory
+      .slice()
+      .reverse()
+      .map((h) => `<p>${esc(h.text)}</p>`)
+      .join("")}`;
+  $("#trade-invite").onclick = () => {
+    const offered = eligible[0],
+      requested =
+        skins.find((s) => s.rarity === offered.rarity && !own(s.id)) ||
+        skins.find((s) => s.rarity === "Rare");
+    trade = new SimulatedTrade(state, offered.id, requested.id);
+    modal(
+      `<p class="eyebrow">SIMULATED INVITATION // NOVA-07</p><h3>NOVA WANTS TO TRADE.</h3><p>This fictional operator offers ${esc(requested.name)}. Review and select your item before locking the trade.</p><button class="button primary" id="accept-trade">ACCEPT INVITATION</button><button class="button ghost" id="cancel-trade">DECLINE</button>`,
+    );
+    $("#accept-trade").onclick = () => {
+      trade.accept();
+      tradeSelect();
+    };
+    $("#cancel-trade").onclick = cancelTrade;
+  };
+}
+function cancelTrade() {
+  trade?.cancel();
+  closeModal();
+  toast("Simulated trade cancelled.");
+}
+function tradeSelect() {
+  const offered = skinById(trade.offered),
+    requested = skinById(trade.requested);
+  modal(
+    `<p class="eyebrow">SIMULATED TRADE // SELECT ITEMS</p><h3>REVIEW YOUR EXCHANGE.</h3><div class="trade-previews"><div>${image(offered)}<b>YOU GIVE: ${esc(offered.name)}</b></div><div>${image(requested)}<b>YOU RECEIVE: ${esc(requested.name)}</b></div></div><select id="trade-item">${state.owned
+      .map(skinById)
+      .filter((s) => s.rarity !== "Unobtainable")
+      .map(
+        (s) =>
+          `<option value="${esc(s.id)}" ${s.id === trade.offered ? "selected" : ""}>${esc(s.weapon)} / ${esc(s.name)}</option>`,
+      )
+      .join(
+        "",
+      )}</select><button id="trade-lock" class="button primary">LOCK ITEMS & REVIEW</button><button id="cancel-trade" class="button ghost">CANCEL</button>`,
+  );
+  $("#trade-item").onchange = (e) => {
+    trade.select(e.target.value);
+    tradeSelect();
+  };
+  $("#cancel-trade").onclick = cancelTrade;
+  $("#trade-lock").onclick = () => {
+    if (
+      guard(() => {
+        trade.lock();
+        return true;
+      })
+    )
+      tradeFinal();
+  };
+}
+function tradeFinal() {
+  modal(
+    `<p class="eyebrow">SIMULATED TRADE // ITEMS LOCKED</p><h3>FINAL CONFIRMATION.</h3><p>Give: <b>${esc(itemName(trade.offered))}</b><br>Receive: <b>${esc(itemName(trade.requested))}</b><br>Items cannot change during this confirmation.</p><button id="trade-confirm" class="button primary">CONFIRM SIMULATED TRADE</button><button id="cancel-trade" class="button ghost">CANCEL</button>`,
+  );
+  $("#cancel-trade").onclick = cancelTrade;
+  $("#trade-confirm").onclick = () => {
+    if (
+      guard(() => {
+        trade.confirm();
+        return true;
+      })
+    ) {
+      game.setSkin(skinById(state.equipped[game.weapon]));
+      commit();
+      closeModal();
+      toast("Simulated trade completed.");
+    }
+  };
+}
+function renderCurrent() {
+  header();
+  if (currentPage === "shop") renderShop();
+  if (currentPage === "inventory") renderInventory();
+  if (currentPage === "collection") renderArchive();
+  if (currentPage === "pass") renderPass();
+  if (currentPage === "profile") renderProfile();
+  if (currentPage === "trade") renderTrade();
+}
+function navigate(page) {
+  if (page === "arena") {
+    arenaSetup();
+    return;
+  }
+  if (page === "practice") {
+    startSession(true);
+    return;
+  }
+  if (page === "armory") {
+    picker();
+    return;
+  }
+  if (!$("#page-" + page)) return;
+  if (session) endSession();
+  currentPage = page;
+  $$(".page").forEach((p) =>
+    p.classList.toggle("active", p.id === "page-" + page),
+  );
+  $$(".nav-item").forEach((b) =>
+    b.classList.toggle("active", b.dataset.page === page),
+  );
+  renderCurrent();
+}
+function startSession(range) {
+  closeModal();
+  document.body.classList.remove("in-arena");
+  $("#arena-hud").classList.add("hidden");
+  session = true;
+  game.setRange(range);
+  document.body.classList.add("in-session");
+  $("#game-hud").classList.remove("hidden");
+  $("#game-hud .hud-top .eyebrow").textContent = range
+    ? "PRACTICE // NEXUS RANGE"
+    : "NEXUS // EXPLORATION";
+  $(".hud-bottom").classList.toggle("hidden", !range);
+  updateWeaponHUD();
+  $("#pause-armory").classList.toggle("hidden", !range);
+  game.lock();
+  toast(
+    range
+      ? "WASD move · R reload · Q armory · I inspect · CTRL slide · ESC pause"
+      : "Explore the Nexus. Press E at terminals to interact.",
+  );
+}
+function endSession() {
+  session = false;
+  document.exitPointerLock?.();
+  game.setRange(false);
+  game.setSkin(skinById(state.equipped[game.weapon]));
+  game.exploring = false;
+  document.body.classList.remove("in-session");
+  document.body.classList.remove("in-arena");
+  $("#arena-hud").classList.add("hidden");
+  $("#game-hud").classList.add("hidden");
+  $("#session-pause").classList.add("hidden");
+  $("#weapon-picker").classList.add("hidden");
+  drillEnd = 0;
+}
+function updateWeaponHUD() {
+  const w = game.cfg;
+  $("#weapon-name-hud").textContent = w.name.toUpperCase();
+  $("#weapon-class-label").textContent =
+    `${w.type.toUpperCase()} // ${w.damage} DMG // ${w.rpm} RPM`;
+  $("#ammo-count").textContent =
+    w.type === "melee" ? "∞" : String(game.ammo).padStart(2, "0");
+}
+function selectWeapon(name, skin) {
+  game.setWeapon(name, skin || skinById(state.equipped[name]));
+  game.setCharm(state.charm);
+  updateWeaponHUD();
+  if ($("#practice-skin")) renderPracticeSkins();
+}
+function picker(type = game.cfg.type) {
+  if (!game.inRange) return toast("The full armory is available in practice.");
+  document.exitPointerLock?.();
+  $("#weapon-picker").classList.remove("hidden");
+  renderWeapons(type);
+  renderPracticeSkins();
+}
+function renderWeapons(type) {
+  $$(".picker-tabs button").forEach((b) =>
+    b.classList.toggle("active", b.dataset.class === type),
+  );
+  $("#weapon-list").innerHTML = weaponData
+    .filter((w) => w.type === type)
+    .map(
+      (w) =>
+        `<button class="weapon-option ${w.name === game.weapon ? "selected" : ""}" data-weapon="${w.name}"><small>${w.type.toUpperCase()} // ${w.model.toUpperCase()}</small><b>${w.name.toUpperCase()}</b><em>${w.damage} DMG · ${w.rpm} RPM<br>${w.reload}s RELOAD · ${w.magazine} MAG</em></button>`,
+    )
+    .join("");
+  $$("[data-weapon]").forEach(
+    (b) =>
+      (b.onclick = () => {
+        selectWeapon(b.dataset.weapon);
+        renderWeapons(type);
+      }),
+  );
+}
+function renderPracticeSkins() {
+  $("#practice-skin").innerHTML =
+    '<option value="">STOCK / FIELD ISSUE</option>' +
+    skins
+      .filter((s) => s.weapon === game.weapon)
+      .map(
+        (s) =>
+          `<option value="${esc(s.id)}" ${game.skin?.id === s.id ? "selected" : ""}>${esc(s.name)} · ${s.rarity}${own(s.id) ? " · OWNED" : " · TEST ONLY"}</option>`,
+      )
+      .join("");
+}
+function closePicker() {
+  $("#weapon-picker").classList.add("hidden");
+  game.lock();
+}
+function resetStats() {
+  game.session = { shots: 0, hits: 0, kills: 0, damage: 0 };
+  renderStats();
+}
+function renderStats() {
+  const s = game.session;
+  $("#target-count").textContent = String(s.kills).padStart(3, "0");
+  $("#hud-accuracy").textContent =
+    (s.shots ? Math.round((s.hits / s.shots) * 100) : 0) + "%";
+  $("#damage-count").textContent = Math.round(s.damage);
+}
+function arenaSetup() {
+  if (session) endSession();
+  modal(
+    `<p class="eyebrow">SINGLE PLAYER // LOCAL BOT MATCH</p><h3>BREACH THE ARENA.</h3><p>You + 2 allied bots versus 3 enemy bots. First team to 15 eliminations wins. Three-minute limit. Bots use cover, line of sight, sound and flanking. Escape pauses everyone.</p><label class="settings-label">BOT DIFFICULTY <select id="bot-difficulty">${["recruit", "operative", "veteran"].map((d) => `<option ${state.botDifficulty === d ? "selected" : ""}>${d}</option>`).join("")}</select></label><div class="arena-loadout">${Object.entries(
+      weapons,
+    )
+      .map(
+        ([category, names]) =>
+          `<label>${category.toUpperCase()}<select id="arena-${category}">${names.map((name) => `<option ${state.loadout[category] === name ? "selected" : ""}>${name}</option>`).join("")}</select></label>`,
+      )
+      .join(
+        "",
+      )}</div><button class="button primary" id="start-bot-match">START BOT MATCH</button>`,
+  );
+  $("#start-bot-match").onclick = () => {
+    state.botDifficulty = $("#bot-difficulty").value;
+    for (const category of Object.keys(weapons))
+      state.loadout[category] = $("#arena-" + category).value;
+    persist();
+    startBotMatch();
+  };
+}
+function startBotMatch() {
+  game.setRange(false);
+  closeModal();
+  session = true;
+  drillEnd = 0;
+  resetStats();
+  game.startArena({ difficulty: state.botDifficulty });
+  selectWeapon(state.loadout.primary);
+  game.setCharm(state.charm);
+  document.body.classList.add("in-session", "in-arena");
+  $("#game-hud").classList.remove("hidden");
+  $("#arena-hud").classList.remove("hidden");
+  $(".hud-bottom").classList.remove("hidden");
+  $("#pause-armory").classList.add("hidden");
+  $("#arena-board").classList.add("hidden");
+  $("#game-hud .hud-top .eyebrow").textContent =
+    "BOT ARENA // TEAM DEATHMATCH // " + state.botDifficulty.toUpperCase();
+  renderArenaHUD();
+  game.lock();
+  toast(
+    "1–4 loadout · Right mouse aim · R reload · TAB scoreboard · ESC pause",
+  );
+}
+function renderArenaHUD() {
+  if (!game.inArena) return;
+  const s = game.arena.snapshot(),
+    time = Math.ceil(s.remaining),
+    minutes = Math.floor(time / 60),
+    seconds = String(time % 60).padStart(2, "0");
+  $("#arena-score").innerHTML =
+    `<span class="cyan-team">CYAN <b>${s.score[0]}</b></span><span><small>FIRST TO ${s.target}</small>${minutes}:${seconds}</span><span class="ember-team"><b>${s.score[1]}</b> EMBER</span>`;
+  $("#arena-health").innerHTML =
+    `<small>VITALS // ${s.kills} K / ${s.deaths} D</small><b>${Math.ceil(s.health)} <i>HP</i></b><div class="progress"><i style="width:${s.health}%"></i></div>`;
+  $("#arena-feed").innerHTML = s.feed
+    .map(
+      (f) =>
+        `<p class="${f.team ? "ember-team" : "cyan-team"}">${esc(f.killer)} <span>›</span> ${esc(f.victim)}</p>`,
+    )
+    .join("");
+  const dead = s.dead || s.warmup > 0;
+  $("#arena-death").classList.toggle("hidden", !dead);
+  $("#arena-death").innerHTML =
+    s.warmup > 0
+      ? `<small>YOUR SQUAD IS READY</small><b>${Math.ceil(s.warmup)}</b><p>CYAN vs EMBER // LOCAL BOT MATCH</p>`
+      : `<small>ELIMINATED</small><b>${Math.ceil(s.respawn)}</b><p>RESPAWNING // YOUR SQUAD IS STILL FIGHTING</p>`;
+  $("#arena-board").innerHTML =
+    `<p class="eyebrow">LOCAL MATCH // ONE HUMAN + FIVE BOTS</p><h3>SQUAD STATUS</h3><div class="scoreboard-row"><b class="cyan-team">YOU / HUMAN</b><span>${s.kills} K / ${s.deaths} D</span><small>${s.health} HP</small></div>${s.bots.map((b) => `<div class="scoreboard-row"><b class="${b.team ? "ember-team" : "cyan-team"}">${esc(b.name)} / BOT</b><span>${b.kills} K / ${b.deaths} D</span><small>${b.active ? b.state.toUpperCase() : "RESPAWNING"}</small></div>`).join("")}`;
+}
+function matchFinished(result) {
+  state.arenaStats.matches++;
+  if (result.won) state.arenaStats.wins++;
+  state.arenaStats.kills += result.kills;
+  state.arenaStats.deaths += result.deaths;
+  const xp = 100 + result.kills * 30 + (result.won ? 150 : 0),
+    coins = 100 + result.kills * 15 + (result.won ? 150 : 0);
+  state.xp += xp;
+  state.coins += coins;
+  record(
+    state,
+    `Bot match ${result.draw ? "draw" : result.won ? "won" : "lost"} · ${result.score[0]}:${result.score[1]} · ${result.kills} K / ${result.deaths} D · +${xp} XP · +${coins} coins`,
+    "match",
+  );
+  commit();
+  modal(
+    `<p class="eyebrow">LOCAL BOT MATCH // ${result.difficulty.toUpperCase()}</p><h3>${result.draw ? "DRAW" : result.won ? "VICTORY. SIGNAL SECURED." : "DEFEAT. REENTER THE RIFT."}</h3><div class="match-final-score"><span class="cyan-team">CYAN ${result.score[0]}</span><span class="ember-team">${result.score[1]} EMBER</span></div><p>${result.kills} eliminations / ${result.deaths} deaths<br>Earned ${xp} XP and ${coins} Rift Coins. Rewards saved.</p><button id="rematch-bots" class="button primary">PLAY AGAIN</button><button id="results-hub" class="button ghost">RETURN TO LOBBY</button>`,
+  );
+  $("#modal .modal-close").disabled = true;
+  $("#rematch-bots").onclick = startBotMatch;
+  $("#results-hub").onclick = () => {
+    endSession();
+    closeModal();
+    navigate("home");
+  };
+}
+function renderCases() {
+  const sec = document.createElement("section");
+  sec.id = "cases-section";
+  sec.innerHTML =
+    '<div class="page-heading"><div><p class="eyebrow">PUBLISHED ODDS // FICTIONAL CURRENCY</p><h2>SKIN <span>CASES</span></h2></div></div><div class="product-grid" id="case-grid"></div>';
+  $("#page-shop").appendChild(sec);
+  $("#case-grid").innerHTML = cases
+    .map(
+      (c) =>
+        `<article class="product-card"><div class="product-art" style="--art:${c.color}">${image(c)}</div><div class="card-copy"><h3>${c.name}</h3><div class="card-foot"><span class="price">${money(c.price)}</span><button class="card-button" data-case="${c.id}">VIEW ODDS</button></div></div></article>`,
+    )
+    .join("");
+  $$("[data-case]").forEach(
+    (b) => (b.onclick = () => caseDialog(cases[+b.dataset.case])),
+  );
+}
+function caseDialog(c) {
+  modal(
+    `<p class="eyebrow">${c.name.toUpperCase()} // PUBLISHED ODDS</p><h3>ANOTHER WORLD AWAITS.</h3><div id="case-preview" class="live-preview compact"></div><div class="odds-list">${c.odds.map((n, i) => `<div><span style="color:${colors[rarity[i]]}">${rarity[i]}</span><b>${n}%</b></div>`).join("")}<div class="odds-total"><span>TOTAL</span><b>100%</b></div></div><p>Each item within a rarity is equally likely. Duplicates are retained. Retired and Battle Pass exclusive items are excluded. Browser crypto randomness selects rewards; exact samples are saved in history.</p><button id="case-confirm" class="button primary">OPEN · ${money(c.price)}</button><button id="case-pool" class="button ghost">VIEW REWARD POOL</button>`,
+  );
+  preview.mount($("#case-preview"), c);
+  $("#case-pool").onclick = () => {
+    closeModal();
+    navigate("collection");
+    $("#rarity-filter").value = "all";
+    $("#skin-search").value = "";
+    $("#collection-filter").value = "all";
+    $("#weapon-filter").value = "all";
+    $("#source-filter").value = "case";
+    renderArchive();
+    toast("Showing the exact eligible case pool, grouped by published rarity.");
+  };
+  $("#case-confirm").onclick = () => {
+    const result = guard(() => openCase(state, c));
+    if (!result) return;
+    caseBusy = true;
+    persist();
+    $("#case-confirm").disabled = true;
+    $("#case-pool").disabled = true;
+    $("#modal .modal-close").disabled = true;
+    preview.openCase();
+    $("#case-confirm").textContent = "BREACHING THE SIGNAL…";
+    const roulette = document.createElement("div");
+    roulette.className = "roulette";
+    roulette.innerHTML =
+      '<div class="roulette-track">' +
+      Array.from({ length: 32 }, (_, i) => {
+        const s =
+          i === 29
+            ? result.item
+            : skins[(result.item.seed + i * 37) % skins.length];
+        return `<span style="color:${colors[s.rarity]}">${esc(s.name)}</span>`;
+      }).join("") +
+      "</div>";
+    $("#case-preview").after(roulette);
+    requestAnimationFrame(
+      () =>
+        (roulette.querySelector(".roulette-track").style.transform =
+          `translateX(${roulette.clientWidth / 2 - 4425}px)`),
+    );
+    setTimeout(() => {
+      caseBusy = false;
+      modal(
+        `<div class="case-reveal"><p class="eyebrow">SIGNAL REVEALED // ${c.name.toUpperCase()}</p><div id="reward-preview" class="live-preview" style="--art:${colors[result.item.rarity]}"></div><p style="color:${colors[result.item.rarity]}">${result.item.rarity.toUpperCase()}</p><h3>${esc(result.item.name)}</h3><p>${esc(result.item.weapon)} // ${result.item.collection}<br>Roll: ${(result.roll * 100).toFixed(6)} / 100<br>${state.duplicates[result.item.id] ? "Duplicate retained in your inventory." : "Added to your collection."}</p><button class="button primary" id="equip-drop">EQUIP REWARD</button><button class="button ghost" id="continue-drop">CONTINUE</button></div>`,
+      );
+      preview.mount($("#reward-preview"), result.item);
+      $("#equip-drop").onclick = () => {
+        equip(result.item);
+        closeModal();
+      };
+      $("#continue-drop").onclick = closeModal;
+      commit();
+    }, 3800);
+  };
+}
+function settings() {
+  modal(
+    `<p class="eyebrow">RIFT // SYSTEM CONFIGURATION</p><h3>MAKE IT YOURS.</h3><label class="settings-label">GRAPHICS <select id="quality">${["low", "medium", "high", "ultra"].map((q) => `<option ${state.settings.quality === q ? "selected" : ""}>${q}</option>`).join("")}</select></label><label class="settings-label">VOLUME <input id="volume" type="range" min="0" max="1" step=".05" value="${state.settings.volume}"></label><label class="settings-label">MOUSE SENSITIVITY <input id="sensitivity" type="range" min=".2" max="3" step=".1" value="${state.settings.sensitivity}"></label><p>WASD move · Shift sprint · Space jump · Ctrl crouch / slide · Q armory · R reload · I inspect · E interact · 1–4 slots · mouse wheel switch · ESC pause</p><div class="modal-actions"><button id="save-settings" class="button primary">SAVE SETTINGS</button><button id="export-save" class="button ghost">EXPORT SAVE</button><button id="import-save" class="button ghost">IMPORT SAVE</button><button id="test-currency" class="button ghost">ADD TEST CURRENCY</button></div><input id="save-file" class="hidden" type="file" accept="application/json"><p><small>Development build · All currency is fictional. Real-money payments are disabled. Test balance grants are recorded.</small></p>`,
+  );
+  $("#save-settings").onclick = () => {
+    state.settings = {
+      quality: $("#quality").value,
+      volume: +$("#volume").value,
+      sensitivity: +$("#sensitivity").value,
+    };
+    game.applySettings(state.settings);
+    persist();
+    closeModal();
+    toast("Settings saved.");
+  };
+  $("#test-currency").onclick = () => {
+    state.coins += TEST_BALANCE.coins;
+    state.crystals += TEST_BALANCE.crystals;
+    record(state, "Development test currency grant");
+    persist();
+    toast("Test currency added.");
+  };
+  $("#export-save").onclick = () => {
+    const a = document.createElement("a"),
+      url = URL.createObjectURL(
+        new Blob([JSON.stringify(state, null, 2)], {
+          type: "application/json",
+        }),
+      );
+    a.href = url;
+    a.download = "rift-save-v2.json";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  $("#import-save").onclick = () => $("#save-file").click();
+  $("#save-file").onchange = async (e) => {
+    const f = e.target.files[0];
+    if (!f) return;
+    if (f.size > 2e6) return toast("Save file is too large.");
+    try {
+      const data = JSON.parse(await f.text());
+      if (data.version !== 2) throw Error("Unsupported save version.");
+      state = validateSave(data);
+      game.masterInspect = state.milestones.includes("weapon");
+      game.applySettings(state.settings);
+      game.setCharm(state.charm);
+      game.setSkin(skinById(state.equipped[game.weapon]));
+      commit();
+      closeModal();
+      toast("Save imported.");
+    } catch (e) {
+      toast("Could not import: " + e.message);
+    }
+  };
+}
+function wire() {
+  $("#play-bots").onclick = arenaSetup;
+  document.body.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-page]");
+    if (b) {
+      e.preventDefault();
+      navigate(b.dataset.page);
+    }
+  });
+  $(".brand").onclick = (e) => {
+    e.preventDefault();
+    navigate("home");
+  };
+  $("#enter-range").onclick = () => startSession(true);
+  $("#explore").onclick = () => startSession(false);
+  $("#exit-range").onclick = () => {
+    endSession();
+    navigate("home");
+  };
+  $("#settings-button").onclick = settings;
+  $("#resume-session").onclick = () => game.lock();
+  $("#pause-hub").onclick = () => {
+    endSession();
+    navigate("home");
+  };
+  $("#pause-armory").onclick = () => picker();
+  $("#close-picker").onclick = closePicker;
+  $$(".picker-tabs button").forEach(
+    (b) => (b.onclick = () => renderWeapons(b.dataset.class)),
+  );
+  $("#practice-skin").onchange = (e) => {
+    game.setSkin(skinById(e.target.value));
+    updateWeaponHUD();
+  };
+  $("#reset-stats").onclick = () => {
+    resetStats();
+    toast("Session stats reset.");
+  };
+  $("#start-drill").onclick = () => {
+    resetStats();
+    drillEnd = game.playTime + 60;
+    drillKills = 0;
+    closePicker();
+  };
+  for (const id of [
+    "skin-search",
+    "weapon-filter",
+    "rarity-filter",
+    "collection-filter",
+    "archive-sort",
+    "source-filter",
+  ])
+    $("#" + id).addEventListener(
+      id === "skin-search" ? "input" : "change",
+      renderArchive,
+    );
+  for (const id of ["inventory-search", "inventory-rarity", "inventory-sort"])
+    $("#" + id).addEventListener(
+      id === "inventory-search" ? "input" : "change",
+      renderInventory,
+    );
+  $("#shop-tabs").onclick = (e) => {
+    const b = e.target.closest(".tab");
+    if (!b) return;
+    shopTab = b.dataset.filter;
+    $$("#shop-tabs .tab").forEach((t) => t.classList.toggle("active", t === b));
+    renderShop();
+  };
+  $("#inventory-tabs").onclick = (e) => {
+    const b = e.target.closest(".tab");
+    if (!b) return;
+    inventoryTab = b.dataset.filter;
+    $$("#inventory-tabs .tab").forEach((t) =>
+      t.classList.toggle("active", t === b),
+    );
+    renderInventory();
+  };
+  $("#claim-pass").onclick = () => {
+    let count = 0;
+    for (let t = 1; t <= 100; t++)
+      if (
+        state.xp >= t * 1000 &&
+        !state.claimed.includes(t) &&
+        (t % 5 || state.premium)
+      ) {
+        claimTier(state, t);
+        count++;
+      }
+    commit();
+    toast(
+      count
+        ? `${count} rewards claimed.`
+        : "Earn XP by hitting targets in practice.",
+    );
+  };
+  $("#earn-xp").onclick = () => startSession(true);
+  $("#premium-pass").onclick = () => {
+    if (state.premium) return;
+    modal(
+      '<p class="eyebrow">RIFT PASS // PREMIUM CONFIRMATION</p><h3>CHASE THE AFTERLIGHT.</h3><p>Unlock premium reward claiming for 1,500 Rift Crystals. XP requirements still apply.</p><button class="button primary" id="confirm-premium">UNLOCK · ✦ 1,500</button>',
+    );
+    $("#confirm-premium").onclick = () => {
+      if (state.crystals < 1500) return toast("Insufficient Rift Crystals.");
+      state.crystals -= 1500;
+      state.premium = true;
+      record(state, "Premium pass unlocked · 1500 crystals");
+      commit();
+      closeModal();
+    };
+  };
+  $("#edit-name").onclick = () => {
+    modal(
+      `<p class="eyebrow">OPERATOR // IDENTITY</p><h3>EDIT CALLSIGN</h3><input id="name-input" maxlength="16" value="${esc(state.name)}"><button class="button primary" id="save-name">SAVE CALLSIGN</button>`,
+    );
+    $("#save-name").onclick = () => {
+      state.name =
+        $("#name-input")
+          .value.replace(/[^a-z0-9 _-]/gi, "")
+          .trim()
+          .toUpperCase() || "PLAYER ONE";
+      commit();
+      closeModal();
+    };
+  };
+  $("#modal").onclick = (e) => {
+    if (e.target.classList.contains("modal-backdrop")) closeModal();
+  };
+  document.addEventListener("keydown", (e) => {
+    if (e.code === "Tab" && game.inArena && game.locked) {
+      e.preventDefault();
+      $("#arena-board").classList.remove("hidden");
+    }
+    if (e.code === "Tab" && !$("#modal").classList.contains("hidden")) {
+      const f = [
+        ...$("#modal").querySelectorAll("button:not([disabled]),input,select"),
+      ].filter((el) => !el.classList.contains("hidden"));
+      if (f.length) {
+        if (e.shiftKey && document.activeElement === f[0]) {
+          e.preventDefault();
+          f.at(-1).focus();
+        } else if (!e.shiftKey && document.activeElement === f.at(-1)) {
+          e.preventDefault();
+          f[0].focus();
+        }
+      }
+    }
+    if (e.code === "Escape") {
+      if (!$("#modal").classList.contains("hidden")) closeModal();
+      else if (!$("#weapon-picker").classList.contains("hidden"))
+        $("#weapon-picker").classList.add("hidden");
+      return;
+    }
+    if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || !session) return;
+    if (e.code === "KeyQ" && game.inRange) {
+      e.preventDefault();
+      if ($("#weapon-picker").classList.contains("hidden")) picker();
+      else closePicker();
+    }
+    if (game.locked && /^Digit[1-4]$/.test(e.code)) {
+      const category = Object.keys(weapons)[+e.code.at(-1) - 1];
+      selectWeapon(
+        game.inArena ? state.loadout[category] : weapons[category][0],
+      );
+    }
+  });
+  window.addEventListener(
+    "wheel",
+    (e) => {
+      if (game.locked && game.inArena) {
+        const list = Object.values(state.loadout),
+          i = list.indexOf(game.weapon);
+        selectWeapon(
+          list[(i + (e.deltaY > 0 ? 1 : -1) + list.length) % list.length],
+        );
+      } else if (game.locked && game.inRange) {
+        const i = weaponData.findIndex((w) => w.name === game.weapon);
+        selectWeapon(
+          weaponData[
+            (i + (e.deltaY > 0 ? 1 : -1) + weaponData.length) %
+              weaponData.length
+          ].name,
+        );
+      }
+    },
+    { passive: true },
+  );
+  window.addEventListener("pagehide", () => writeSave(state));
+  window.addEventListener("keyup", (e) => {
+    if (e.code === "Tab") $("#arena-board").classList.add("hidden");
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+      if (game.inArena) document.exitPointerLock?.();
+      game.keys = {};
+      game.held = false;
+      writeSave(state);
+    }
+  });
+}
+try {
+  preview = new Preview();
+  iconRenderer = new Preview();
+  game = new RiftWorld({
+    matchEnd: matchFinished,
+    hurt: () => {
+      const vignette = $("#damage-vignette");
+      vignette?.classList.remove("hurt");
+      if (vignette) {
+        void vignette.offsetWidth;
+        vignette.classList.add("hurt");
+      }
+    },
+    message: toast,
+    interact: navigate,
+    prompt: (text) => ($("#use-prompt").textContent = text),
+    lock: (locked) =>
+      $("#session-pause").classList.toggle("hidden", locked || !session),
+    ammo: (n, reloading) => {
+      if (game)
+        $("#ammo-count").textContent = reloading
+          ? "…"
+          : game.cfg.type === "melee"
+            ? "∞"
+            : String(n).padStart(2, "0");
+    },
+    shot: () => {
+      state.shots++;
+      persist(false);
+      renderStats();
+    },
+    hitShot: () => {
+      state.hits++;
+      persist(false);
+      renderStats();
+    },
+    hit: ({ killed }) => {
+      state.xp += 3;
+      if (killed) {
+        state.kills++;
+        state.xp += 25;
+        if (drillEnd) drillKills++;
+        toast("TARGET ELIMINATED · +25 XP");
+      }
+      persist(false);
+      renderStats();
+      $(".hit-marker").classList.remove("show");
+      void $(".hit-marker").offsetWidth;
+      $(".hit-marker").classList.add("show");
+    },
+  });
+  game.masterInspect = state.milestones.includes("weapon");
+  game.applySettings(state.settings);
+  game.setCharm(state.charm);
+  game.setSkin(skinById(state.equipped[game.weapon]));
+  addUI();
+  wire();
+  header();
+  setInterval(() => {
+    renderArenaHUD();
+    const epoch = Math.floor(Date.now() / 86400000);
+    if (state.shopEpoch !== epoch) {
+      state.shopEpoch = epoch;
+      persist();
+      if (currentPage === "shop") renderShop();
+    }
+    const secs = Math.ceil(((epoch + 1) * 86400000 - Date.now()) / 1000);
+    $("#shop-timer").textContent =
+      `${String(Math.floor(secs / 3600)).padStart(2, "0")}:${String(Math.floor((secs % 3600) / 60)).padStart(2, "0")}:${String(secs % 60).padStart(2, "0")}`;
+    if (drillEnd) {
+      const remaining = Math.max(0, Math.ceil(drillEnd - game.playTime));
+      $("#drill-hud").textContent =
+        `ACCURACY DRILL // ${remaining}s // ${drillKills} ELIMINATIONS`;
+      if (!remaining) {
+        drillEnd = 0;
+        const bonus = drillKills * 10;
+        state.xp += bonus;
+        state.coins += drillKills * 5;
+        persist();
+        toast(
+          `Drill complete: ${drillKills} eliminations · +${bonus} XP · +${drillKills * 5} coins`,
+        );
+      }
+    } else $("#drill-hud").textContent = "";
+  }, 250);
+} catch (e) {
+  console.error(e);
+  document.body.innerHTML = `<div class="boot-error"><h2>RIFT COULD NOT START</h2><p>${esc(e.message)}</p><p>Run npm install, then npm start. Use a desktop browser with WebGL enabled.</p></div>`;
+}
+export { game };
