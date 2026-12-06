@@ -580,7 +580,7 @@ function startSession(range) {
   game.lock();
   toast(
     range
-      ? "WASD move · R reload · Q armory · I inspect · CTRL slide · ESC pause"
+      ? "WASD move · F tap: +35 HP / hold 3s: full heal · R reload · Q armory · ESC pause"
       : "Explore the Nexus. Press E at terminals to interact.",
   );
 }
@@ -627,7 +627,7 @@ function renderWeapons(type) {
     .filter((w) => w.type === type)
     .map(
       (w) =>
-        `<button class="weapon-option ${w.name === game.weapon ? "selected" : ""}" data-weapon="${w.name}"><small>${w.type.toUpperCase()} // ${w.model.toUpperCase()}</small><b>${w.name.toUpperCase()}</b><em>${w.damage} DMG · ${w.rpm} RPM<br>${w.reload}s RELOAD · ${w.magazine} MAG</em></button>`,
+        `<button class="weapon-option ${w.name === game.weapon ? "selected" : ""}" data-weapon="${w.name}"><img class="weapon-photo" loading="lazy" src="${iconRenderer.icon({ weapon: w.name, id: `weapon-${w.name}` })}" alt="${esc(w.name)} weapon image"><small>${w.type.toUpperCase()} // ${w.model.toUpperCase()}</small><b>${w.name.toUpperCase()}</b><em>${w.damage} DMG · ${w.rpm} RPM<br>${w.reload}s RELOAD · ${w.magazine} MAG</em></button>`,
     )
     .join("");
   $$("[data-weapon]").forEach(
@@ -667,7 +667,7 @@ function renderStats() {
 function arenaSetup() {
   if (session) endSession();
   modal(
-    `<p class="eyebrow">SINGLE PLAYER // LOCAL BOT MATCH</p><h3>BREACH THE ARENA.</h3><p>You + 2 allied bots versus 3 enemy bots. First team to 15 eliminations wins. Three-minute limit. Bots use cover, line of sight, sound and flanking. Escape pauses everyone.</p><label class="settings-label">BOT DIFFICULTY <select id="bot-difficulty">${["recruit", "operative", "veteran"].map((d) => `<option ${state.botDifficulty === d ? "selected" : ""}>${d}</option>`).join("")}</select></label><div class="arena-loadout">${Object.entries(
+    `<p class="eyebrow">SINGLE PLAYER // LOCAL BOT MATCH</p><h3>BREACH THE ARENA.</h3><p>You + 2 allied bots versus 3 enemy bots. First team to 15 eliminations wins. Three-minute limit. Bots use cover, line of sight, sound and flanking. Escape pauses everyone.</p><label class="settings-label">BOT DIFFICULTY <select id="bot-difficulty">${["recruit", "operative", "veteran"].map((d) => `<option ${state.botDifficulty === d ? "selected" : ""}>${d}</option>`).join("")}</select></label><label class="settings-label">MAP <select id="arena-map"><option value="nexus" ${state.arenaMap === "nexus" ? "selected" : ""}>Nexus Grid</option><option value="crossfire" ${state.arenaMap === "crossfire" ? "selected" : ""}>Crossfire</option><option value="pillars" ${state.arenaMap === "pillars" ? "selected" : ""}>Pillars</option><option value="arena" ${state.arenaMap === "arena" ? "selected" : ""}>Arena · Whiteout</option></select></label><div class="arena-loadout">${Object.entries(
       weapons,
     )
       .map(
@@ -680,6 +680,7 @@ function arenaSetup() {
   );
   $("#start-bot-match").onclick = () => {
     state.botDifficulty = $("#bot-difficulty").value;
+    state.arenaMap = $("#arena-map").value;
     for (const category of Object.keys(weapons))
       state.loadout[category] = $("#arena-" + category).value;
     persist();
@@ -692,7 +693,7 @@ function startBotMatch() {
   session = true;
   drillEnd = 0;
   resetStats();
-  game.startArena({ difficulty: state.botDifficulty });
+  game.startArena({ difficulty: state.botDifficulty, map: state.arenaMap });
   selectWeapon(state.loadout.primary);
   game.setCharm(state.charm);
   document.body.classList.add("in-session", "in-arena");
@@ -706,7 +707,7 @@ function startBotMatch() {
   renderArenaHUD();
   game.lock();
   toast(
-    "1–4 loadout · Right mouse aim · R reload · TAB scoreboard · ESC pause",
+    "1–4 loadout · F tap: +35 HP / hold 3s: full heal · Right mouse aim · R reload · TAB scoreboard · ESC pause",
   );
 }
 function renderArenaHUD() {

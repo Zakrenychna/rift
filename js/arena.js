@@ -34,6 +34,19 @@ export class BotArena {
       ],
     ];
     this.covers = [];
+    this.mapMeshes = [];
+    this.permanentMapMeshes = new Set();
+    this.alternateMapMeshes = { crossfire: [], pillars: [], arena: [] };
+    this.originalMapMaterials = new Map();
+    this.whiteoutMaterial = new THREE.MeshStandardMaterial({
+      color: "#ffffff",
+      emissive: "#555555",
+      roughness: 0.82,
+      metalness: 0.05,
+    });
+    this.mapLabels = {};
+    this.defaultMapLabels = [];
+    this.mapLight = null;
     this.build();
     this.navigator = new Navigator([176, 224, -24, 24], this.obstacles());
     for (let i = 0; i < 5; i++) this.createBot(i, i < 2 ? 0 : 1);
@@ -47,7 +60,7 @@ export class BotArena {
     };
   }
   obstacles() {
-    return this.world.colliders.filter((o) => o.x > 170 && o.x < 230);
+    return this.mapObstacles || this.world.colliders.filter((o) => o.x > 170 && o.x < 230);
   }
   visible(a, b) {
     return distance(a, b) < 48 && !segmentBlocked(a, b, this.obstacles());
@@ -82,6 +95,7 @@ export class BotArena {
       m.receiveShadow = true;
       m.castShadow = solid;
       scene.add(m);
+      this.mapMeshes.push(m);
       if (solid)
         this.world.colliders.push({
           x,
@@ -89,14 +103,17 @@ export class BotArena {
           w: w / 2 + 0.4,
           d: d / 2 + 0.4,
           height: h,
+          arenaMapPiece: true,
         });
       return m;
     };
-    box(200, -0.3, 0, 56, 0.6, 56);
-    box(172, 5, 0, 1, 10, 56, dark, true);
-    box(228, 5, 0, 1, 10, 56, dark, true);
-    box(200, 5, -28, 56, 10, 1, dark, true);
-    box(200, 5, 28, 56, 10, 1, dark, true);
+    this.permanentMapMeshes.add(box(200, -0.3, 0, 56, 0.6, 56));
+    for (const wall of [
+      box(172, 5, 0, 1, 10, 56, dark, true),
+      box(228, 5, 0, 1, 10, 56, dark, true),
+      box(200, 5, -28, 56, 10, 1, dark, true),
+      box(200, 5, 28, 56, 10, 1, dark, true),
+    ]) this.permanentMapMeshes.add(wall);
     const structures = [
       [192, -10, 10, 2, 3],
       [208, 10, 10, 2, 3],
@@ -125,25 +142,27 @@ export class BotArena {
       [1, -25],
     ]) {
       box(200, 0.035, z, 24, 0.05, 0.25, materials[team + 2]);
-      this.world.text(
+      this.defaultMapLabels.push(this.world.text(
         team ? "EMBER / BOT SQUAD" : "CYAN / YOUR SQUAD",
         200,
         6,
         z,
         3,
         team ? "#ff7799" : "#69eaff",
-      );
+      ));
     }
-    this.world.text("BREACH // BOT ARENA", 200, 9, -27, 4, "#9cdfff");
+    this.defaultMapLabels.push(this.world.text("BREACH // BOT ARENA", 200, 9, -27, 4, "#9cdfff"));
     const light = new THREE.PointLight(0x83baff, 160, 65, 1.5);
     light.position.set(200, 14, 0);
     scene.add(light);
+    this.mapLight = light;
     const reactor = new THREE.Mesh(
       new THREE.IcosahedronGeometry(1.3, 1),
       materials[2],
     );
     reactor.position.set(200, 6, 0);
     scene.add(reactor);
+    this.mapMeshes.push(reactor);
     this.reactor = reactor;
     this.world.stations.push({
       label: "BOT ARENA / TEAM DEATHMATCH",
@@ -152,6 +171,35 @@ export class BotArena {
       z: 22,
     });
     this.world.text("BOT ARENA", 17, 4, 22, 1.4, "#ffbc86");
+    this.buildAlternateLayouts();
+  }
+  buildAlternateLayouts() {
+    const scene = this.world.scene;
+    const configs = {
+      crossfire: { body: "#775342", trim: "#f0a768", blocks: [[188, -12, 14, 2, 2.6], [212, 12, 14, 2, 2.6], [188, 12, 2, 12, 2.6], [212, -12, 2, 12, 2.6], [200, 0, 7, 3, 1.4]] },
+      pillars: { body: "#403c68", trim: "#a8a0ff", blocks: [[184, -16, 4, 4, 5], [200, -16, 4, 4, 5], [216, -16, 4, 4, 5], [184, 0, 4, 4, 5], [216, 0, 4, 4, 5], [184, 16, 4, 4, 5], [200, 16, 4, 4, 5], [216, 16, 4, 4, 5]] },
+      arena: { body: "#ffffff", trim: "#ffffff", blocks: [[188, -12, 8, 2, 1.8], [212, 12, 8, 2, 1.8], [188, 12, 2, 8, 1.8], [212, -12, 2, 8, 1.8], [200, 0, 4, 4, 1.2]] },
+    };
+    for (const [map, config] of Object.entries(configs)) {
+      const body = new THREE.MeshStandardMaterial({ color: config.body, roughness: 0.68, metalness: 0.22 });
+      const trim = new THREE.MeshStandardMaterial({ color: config.trim, emissive: config.trim, emissiveIntensity: map === "arena" ? 0 : 0.35 });
+      for (const [x, z, w, d, h] of config.blocks) {
+        const block = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), body);
+        block.position.set(x, h / 2, z);
+        block.castShadow = block.receiveShadow = true;
+        block.visible = false;
+        scene.add(block);
+        this.alternateMapMeshes[map].push(block);
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(w + 0.08, 0.08, d + 0.08), trim);
+        cap.position.set(x, h + 0.04, z);
+        cap.visible = false;
+        scene.add(cap);
+        this.alternateMapMeshes[map].push(cap);
+      }
+      const label = this.world.text(map === "arena" ? "ARENA / WHITEOUT" : map.toUpperCase(), 200, 9, -27, 3.2, map === "arena" ? "#ffffff" : config.trim);
+      label.visible = false;
+      this.mapLabels[map] = label;
+    }
   }
   createBot(id, team) {
     const group = new THREE.Group(),
@@ -261,6 +309,20 @@ export class BotArena {
     });
   }
   start(options = {}) {
+    this.map = ["nexus", "crossfire", "pillars", "arena"].includes(options.map)
+      ? options.map
+      : "nexus";
+    this.applyMapStyle(this.map);
+    const layouts = {
+      nexus: [[192, -10, 10, 2], [208, 10, 10, 2], [186, 6, 3, 9], [214, -6, 3, 9], [200, 0, 5, 5], [180, -16, 4, 4], [220, 16, 4, 4]],
+      crossfire: [[190, 0, 3, 16], [210, 0, 3, 16], [200, -12, 12, 2], [200, 12, 12, 2]],
+      pillars: [[184, -16, 4, 4], [184, 0, 4, 4], [184, 16, 4, 4], [200, -16, 4, 4], [200, 0, 4, 4], [200, 16, 4, 4], [216, -16, 4, 4], [216, 0, 4, 4], [216, 16, 4, 4]],
+      arena: [[188, -10, 4, 4], [212, 10, 4, 4], [200, -15, 10, 2], [200, 15, 10, 2]],
+    };
+    this.mapObstacles = layouts[this.map].map(([x, z, w, d]) => ({ x, z, w: w / 2 + 0.4, d: d / 2 + 0.4, height: 3 }));
+    this.world.colliders = this.world.colliders.filter((c) => !c.arenaMapPiece);
+    this.world.colliders.push(...this.mapObstacles.map((o) => ({ ...o, arenaMapPiece: true })));
+    this.navigator.obstacles = this.mapObstacles;
     this.skill = Object.hasOwn(difficulties, options.difficulty)
       ? options.difficulty
       : "operative";
@@ -290,6 +352,26 @@ export class BotArena {
       this.respawnBot(b);
     }
     this.world.events.arena?.(this.snapshot());
+  }
+  applyMapStyle(map) {
+    for (const mesh of this.mapMeshes) {
+      if (!this.originalMapMaterials.has(mesh))
+        this.originalMapMaterials.set(mesh, mesh.material);
+      mesh.visible = map === "nexus" || this.permanentMapMeshes.has(mesh);
+      mesh.material = map === "arena"
+        ? this.whiteoutMaterial
+        : this.originalMapMaterials.get(mesh);
+    }
+    for (const [name, meshes] of Object.entries(this.alternateMapMeshes))
+      for (const mesh of meshes) mesh.visible = map === name;
+    for (const [name, label] of Object.entries(this.mapLabels))
+      label.visible = map === name;
+    for (const label of this.defaultMapLabels) label.visible = map === "nexus";
+    const sky = { nexus: "#091420", crossfire: "#a87355", pillars: "#353253", arena: "#68baf5" }[map];
+    this.world.scene.background.set(sky);
+    if (this.world.scene.fog)
+      this.world.scene.fog.color.set(sky);
+    if (this.mapLight) this.mapLight.intensity = map === "arena" ? 80 : map === "nexus" ? 160 : 115;
   }
   respawnBot(bot) {
     const index = bot.team ? bot.id - 2 : bot.id + 1,
@@ -706,6 +788,7 @@ export class BotArena {
   stop() {
     this.active = false;
     this.finished = false;
+    if (this.map && this.map !== "nexus") this.applyMapStyle("nexus");
     for (const b of this.bots) {
       b.active = false;
       b.model.visible = false;
@@ -717,7 +800,7 @@ export class BotArena {
     this.fields = [];
     this.decoys = [];
     this.world.colliders = this.world.colliders.filter(
-      (o) => !(o.expires && o.x > 170 && o.x < 230),
+      (o) => !(o.arenaMapPiece || (o.expires && o.x > 170 && o.x < 230)),
     );
     this.world.health = 100;
   }

@@ -380,7 +380,7 @@ select option {
   line-height: 1.7;
 }
 .weapon-option {
-  min-height: 110px;
+  min-height: 185px;
 }
 .trade-banner {
   display: flex;

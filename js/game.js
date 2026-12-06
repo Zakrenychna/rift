@@ -56,6 +56,8 @@ export class RiftWorld {
     this.inspectEnd = 0;
     this.slideEnd = 0;
     this.held = false;
+    this.medkitStarted = null;
+    this.medkitUsed = false;
     this.elapsed = 0;
     this.playTime = 0;
     this.session = { shots: 0, hits: 0, kills: 0, damage: 0 };
@@ -113,12 +115,14 @@ export class RiftWorld {
     window.addEventListener("blur", () => {
       this.keys = {};
       this.held = false;
+      this.medkitStarted = null;
     });
     document.addEventListener("pointerlockchange", () => {
       this.locked = document.pointerLockElement === this.renderer.domElement;
       this.keys = {};
       this.held = false;
       this.aiming = false;
+      if (!this.locked) this.medkitStarted = null;
       document.body.classList.toggle("pointer-locked", this.locked);
       this.events.lock?.(this.locked);
     });
@@ -151,8 +155,19 @@ export class RiftWorld {
       if (e.code === "KeyR") this.reload();
       if (e.code === "KeyI") this.inspect();
       if (e.code === "KeyE") this.interact();
+      if (e.code === "KeyF" && !e.repeat && (this.inRange || this.inArena)) {
+        this.medkitStarted = this.elapsed;
+        this.medkitUsed = false;
+      }
     });
-    window.addEventListener("keyup", (e) => (this.keys[e.code] = false));
+    window.addEventListener("keyup", (e) => {
+      this.keys[e.code] = false;
+      if (e.code === "KeyF" && this.medkitStarted !== null) {
+        if (!this.medkitUsed && this.elapsed - this.medkitStarted < 3)
+          this.healPlayer(35);
+        this.medkitStarted = null;
+      }
+    });
     this.renderer.domElement.addEventListener("mousedown", (e) => {
       if (e.button === 2) {
         this.aiming = true;
@@ -206,6 +221,14 @@ export class RiftWorld {
     this.reloadEnd = 0;
     this.ammo = this.cfg.magazine;
     this.events.ammo?.(this.ammo, false);
+  }
+  healPlayer(amount) {
+    if (this.inArena) {
+      if (this.arena.player.active) this.arena.healPlayer(amount);
+    } else {
+      this.health = Math.min(100, this.health + amount);
+    }
+    this.events.message?.(amount === 35 ? "Quick medkit used · +35 HP." : "Full medkit used · health restored.");
   }
   startArena(options) {
     this.setRange(false);
@@ -445,8 +468,11 @@ export class RiftWorld {
       this.session.hits++;
       this.events.hitShot?.();
     }
-    this.pitch = THREE.MathUtils.clamp(this.pitch + cfg.recoil, -1.45, 1.45);
-    this.yaw += (Math.random() - 0.5) * cfg.recoil * 0.5;
+    // Keep the view steady while aiming; hip fire still has camera recoil.
+    if (!this.aiming) {
+      this.pitch = THREE.MathUtils.clamp(this.pitch + cfg.recoil, -1.45, 1.45);
+      this.yaw += (Math.random() - 0.5) * cfg.recoil * 0.5;
+    }
     if (cfg.name === "Burst Sidearm" && this.burstLeft === undefined) {
       this.burstLeft = 2;
       this.burstAt = this.elapsed + 60 / cfg.rpm;
@@ -785,6 +811,14 @@ export class RiftWorld {
     });
     animateEnvironment(this, t, dt);
     this.arena.update(dt);
+    if (
+      this.medkitStarted !== null &&
+      !this.medkitUsed &&
+      this.elapsed - this.medkitStarted >= 3
+    ) {
+      this.healPlayer(100);
+      this.medkitUsed = true;
+    }
     this.spriteFX.update(dt);
   }
   animate() {
