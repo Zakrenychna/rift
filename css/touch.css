@@ -1,0 +1,173 @@
+/* A captured pointer stays with its original control while the thumb moves. */
+#touch-controls { display: none }
+.in-session.pointer-locked #touch-controls {
+  --pad: clamp(44px, 11vmin, 58px);
+  --left: max(10px, env(safe-area-inset-left));
+  --right: max(10px, env(safe-area-inset-right));
+  --foot: max(6px, env(safe-area-inset-bottom));
+  --top: max(8px, env(safe-area-inset-top));
+  position: fixed;
+  inset: 0;
+  z-index: 7;
+  display: block;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+#touch-controls button, #touch-stick {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  margin: 0;
+  color: white;
+  background: #11151c75;
+  border: 1px solid #f6faff73;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 3px #03050a2b, 0 1px 8px #050a101a;
+  width: var(--pad);
+  height: var(--pad);
+  touch-action: none;
+}
+#touch-controls button svg {
+  width: 51%;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+  pointer-events: none;
+}
+#touch-controls button.pressed, #touch-controls button[aria-pressed="true"] {
+  background: #ea521bd9;
+  border-color: #ffd5c4;
+}
+#touch-stick {
+  width: calc(2.55 * var(--pad));
+  height: calc(2.55 * var(--pad));
+  left: calc(var(--left) + 4vw);
+  bottom: calc(var(--foot) + 1.3 * var(--pad));
+  background: #11182052;
+  box-shadow: inset 0 0 0 11px #12162035;
+  pointer-events: auto;
+}
+#touch-stick span {
+  width: 42%;
+  height: 42%;
+  border: 1px solid #ffffff8c;
+  border-radius: 50%;
+  background: #eeeef762;
+}
+#touch-stick.sprint span { background: #ff6c30a6 }
+#touch-stick::before {
+  content: "";
+  width: 12%;
+  height: 12%;
+  border-top: 2px solid;
+  border-left: 2px solid;
+  transform: rotate(45deg);
+  position: absolute;
+  top: -11%;
+}
+#touch-stick.sprint::before { color: #ff7944 }
+[data-touch="pause"] { top: var(--top); left: var(--left) }
+[data-touch="board"], [data-touch="armory"] { top: var(--top); right: var(--right) }
+[data-touch="inspect"] { top: var(--top); right: calc(var(--right) + 1.25 * var(--pad)) }
+[data-touch="rally"] { top: var(--top); left: calc(var(--left) + 1.25 * var(--pad)) }
+[data-touch="heal"], [data-mode="range"] [data-touch="use"] {
+  left: var(--left);
+  bottom: calc(var(--foot) + 4.26 * var(--pad));
+}
+#touch-controls [data-touch="heal"] { color: #8fffd9 }
+[data-touch="jump"], [data-touch="duck"] { right: var(--right) }
+[data-touch="reload"], [data-touch="aim"] { right: calc(var(--right) + 2.64 * var(--pad)) }
+[data-touch="jump"], [data-touch="aim"] { bottom: calc(var(--foot) + 3.65 * var(--pad)) }
+[data-touch="duck"], [data-touch="reload"] { bottom: calc(var(--foot) + 1.02 * var(--pad)) }
+[data-touch="cycle"] {
+  bottom: calc(var(--foot) + .35 * var(--pad));
+  right: calc(var(--right) + 1.32 * var(--pad));
+}
+#touch-controls [data-touch="fire"], #touch-controls[data-mode="hub"] [data-touch="use"] {
+  width: calc(1.64 * var(--pad));
+  height: calc(1.64 * var(--pad));
+  right: calc(var(--right) + var(--pad));
+  bottom: calc(var(--foot) + 2.02 * var(--pad));
+  background: #cc471780;
+  border: 2px solid #ffb285d9;
+}
+#touch-controls [data-touch="fire"].pressed { background: #ff672dcc }
+#touch-controls:not([data-mode="arena"]) :is([data-touch="rally"], [data-touch="board"], [data-touch="heal"]),
+#touch-controls:not([data-mode="range"]) :is([data-touch="armory"], [data-touch="inspect"]),
+#touch-controls[data-mode="hub"] :is([data-touch="reload"], [data-touch="aim"], [data-touch="cycle"], [data-touch="fire"]),
+#touch-controls[data-mode="arena"] [data-touch="use"],
+#touch-controls.arsenal [data-touch="cycle"],
+body:has(#use-prompt:empty) #touch-controls[data-mode="range"] [data-touch="use"] { display: none }
+
+/* Keep health and ammo in the gap between the two thumbs. */
+.touch-enabled .hud-top, .touch-enabled .range-stats,
+.touch-enabled .weapon-icon, .touch-enabled #weapon-class-label { display: none }
+.touch-enabled .hud-bottom {
+  inset: auto auto max(7px, env(safe-area-inset-bottom)) 50%;
+  transform: translateX(-50%);
+  width: max-content;
+}
+.touch-enabled .weapon-readout {
+  background: #090e16ab;
+  padding: 4px 10px;
+  gap: 7px;
+}
+.touch-enabled .weapon-readout b { font-size: 15px }
+.touch-enabled .ammo { margin-left: 0; font-size: 12px }
+.touch-enabled .ammo b { font-size: 18px }
+.touch-enabled #arena-health {
+  left: 50%;
+  bottom: calc(max(7px, env(safe-area-inset-bottom)) + 45px);
+  transform: translateX(-50%);
+  width: 135px;
+  padding: 4px 9px;
+}
+.touch-enabled #arena-health b { font-size: 17px }
+.touch-enabled #arena-health .progress { margin-top: 3px }
+.touch-enabled #arena-board { top: 50%; transform: translate(-50%, -50%) }
+.touch-enabled #drill-hud { top: 18px; width: min(47vw, 360px); text-align: center }
+.touch-enabled #use-prompt { top: 58%; width: max-content; max-width: 47vw; text-align: center }
+.touch-enabled.in-session #toast {
+  top: 24%;
+  bottom: auto;
+  right: auto;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 8px;
+  width: max-content;
+  max-width: 60vw;
+  text-align: center;
+}
+.touch-enabled .weapon-picker { overflow-y: auto }
+.touch-enabled .weapon-list { min-height: 125px }
+.touch-enabled .picker-tabs { flex-wrap: wrap }
+.touch-enabled #close-picker { white-space: nowrap; min-height: 40px }
+@media (max-height: 510px) {
+  .touch-enabled .session-pause { padding: 16px; text-align: center }
+  .touch-enabled .session-pause h2 { font-size: 25px; margin: 8px }
+  .touch-enabled .session-pause .button { width: 47%; height: 42px; padding: 0 8px }
+  .touch-enabled .session-pause #resume-session { width: 95% }
+  .touch-enabled .session-pause p { margin: 4px }
+  .touch-enabled .weapon-picker { inset: 3%; padding: 14px }
+  .touch-enabled .picker-head h2 { font-size: 24px }
+  .touch-enabled .picker-foot, .touch-enabled .picker-head p { display: none }
+  .touch-enabled #arena-board { max-width: 65vw; padding: 12px }
+  .touch-enabled #arena-board h3 { font-size: 22px; margin-bottom: 5px }
+  .touch-enabled .scoreboard-row { padding: 5px 0 }
+}
+@media (max-width: 540px) {
+  .touch-enabled #arena-health { bottom: auto; top: 100px }
+  .touch-enabled #weapon-name-hud { font-size: 13px }
+  .touch-enabled #drill-hud { top: 68px; width: 85vw }
+  .touch-enabled [data-touch="rally"] { top: calc(var(--top) + 1.2 * var(--pad)); left: var(--left) }
+  .touch-enabled #use-prompt { max-width: 85vw }
+}
+@media (max-width: 365px) {
+  #touch-stick { left: var(--left) }
+}

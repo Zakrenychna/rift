@@ -6,6 +6,7 @@ import {
   segmentBlocked,
   difficulties,
 } from "../js/botAI.js";
+import { arenaMaps, obstaclesFor } from "../js/arenaMaps.js";
 
 test("A* routes around cover, avoids solid walls along edges and handles blocked destinations", () => {
   const walls = [{ x: 0, z: 0, w: 1, d: 6, height: 3 }],
@@ -96,4 +97,50 @@ test("bots take cover for reload or low health, flank and have ordered difficult
   );
   assert.ok(difficulties.recruit.reaction > difficulties.veteran.reaction);
   assert.ok(difficulties.recruit.spread > difficulties.veteran.spread);
+});
+
+test("low barriers block movement between cells and closed sectors have a reachable fallback", () => {
+  const barrier = { x: 1, z: 0, w: 0.1, d: 5, height: 0.8 };
+  const nav = new Navigator([-4, 4, -4, 4], [barrier]);
+  const start = { x: -4, z: 0 }, goal = { x: 4, z: 0 };
+  assert.equal(segmentBlocked(start, goal, [barrier]), false);
+  assert.equal(nav.clear(start, goal), false);
+  const route = nav.path(start, goal);
+  assert.deepEqual(route.at(-1), { x: 0, z: 0 });
+  nav.obstacles = [];
+  assert.deepEqual(nav.path(start, goal).at(-1), goal);
+});
+
+test("all six arenas provide connected routes around their actual structures", () => {
+  for (const name of Object.keys(arenaMaps)) {
+    const nav = new Navigator([176, 224, -24, 24], obstaclesFor(name));
+    const from = { x: 200, z: 23 };
+    for (const goal of [{ x: 200, z: -24 }, { x: 178, z: -20 }, { x: 222, z: 20 }]) {
+      const route = nav.path(from, goal);
+      assert.deepEqual(route.at(-1), goal, name);
+      for (let i = 1; i < route.length; i++)
+        assert.ok(nav.clear(route[i - 1], route[i]), name);
+    }
+  }
+});
+
+test("a damaged bot resumes the objective and respects rally orders while engaged", () => {
+  const brain = new BotBrain("flanker");
+  const self = {
+    id: 1, team: 0, hp: 22, ammo: 5, magazine: 5,
+    position: { x: 15, z: 15 },
+  };
+  const enemy = { id: 4, active: true, position: { x: 20, z: 10 } };
+  const order = { point: { x: 0, z: 0 }, goal: { x: 2, z: 0 } };
+  const act = (now) => brain.decide(self, [enemy], now, () => true, [], {}, order);
+  assert.equal(act(0).state, "retreat");
+  assert.equal(act(3).state, "capture");
+  assert.equal(act(3).fire, true);
+  order.rally = true;
+  assert.equal(act(4).state, "rally");
+  assert.deepEqual(act(4).goal, order.goal);
+  self.position = order.goal;
+  assert.equal(act(5).state, "guard");
+  order.rally = false;
+  assert.equal(act(6).state, "hold");
 });

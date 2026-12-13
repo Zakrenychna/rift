@@ -1,3 +1,5 @@
+import { setupTouch } from "./touch.js";
+import { completeMatch, objectives, dailyProgress, today } from "./missions.js";
 import {
   weapons,
   skins,
@@ -66,7 +68,7 @@ function persist(immediate = true) {
     if (!writeSave(state))
       toast("Save storage unavailable. Export a backup in Settings.");
   } else saveTimer = setTimeout(() => writeSave(state), 500);
-  header();
+  if (immediate || !session) header();
 }
 function commit() {
   const rewards = milestones(state);
@@ -85,16 +87,17 @@ function guard(fn) {
 }
 function modal(html) {
   previousFocus = document.activeElement;
-  document.exitPointerLock?.();
+  game.unlock();
   preview.stop();
   $("#modal-content").innerHTML =
     `<button class="modal-close" aria-label="Close dialog" ${caseBusy ? "disabled" : ""}>×</button>` +
     html;
   $("#modal").classList.remove("hidden");
+  $("#modal-content").scrollTop = 0;
   $("#modal .modal-close").onclick = closeModal;
   setTimeout(
     () =>
-      $("#modal-content button:not([disabled]), #modal-content input")?.focus(),
+      $("#modal-content button:not([disabled],[hidden]), #modal-content input")?.focus({ preventScroll: true }),
     30,
   );
 }
@@ -104,7 +107,29 @@ function closeModal() {
   $("#modal").classList.add("hidden");
   previousFocus?.focus?.();
 }
+function missionSummary() {
+  const open = objectives.filter((g) => state.daily[g.key] < g.target);
+  const next = open[0];
+  $("#mission-count").textContent = (objectives.length - open.length) + " / " + objectives.length;
+  $("#mission-name").textContent = next?.label ?? "All missions completed";
+  $("#mission-progress").textContent = next ? state.daily[next.key] + " / " + next.target : "✓";
+  $("#mission-bar").style.width = (next ? state.daily[next.key] / next.target * 100 : 100) + "%";
+}
+function missions() {
+  modal(`<p class="eyebrow">ARENA // SINGLE PLAYER</p><h3>DAILY MISSIONS</h3>
+    ${objectives.map(({key, target, label, xp}) => `<div class="mission-row">
+      <b>${label}</b><span>${state.daily[key]} / ${target}</span>
+      <strong>${state.daily[key] >= target ? "✓ " : ""}+${xp} XP</strong>
+      <span class="mission-track"><i style="width:${state.daily[key]/target*100}%"></i></span>
+    </div>`).join("")}
+    <p>Finish bot matches to earn progress. Rewards are added automatically. Missions reset at midnight UTC.</p>
+    <button class="button primary" id="mission-play">PLAY VS BOTS</button>`);
+  $("#mission-play").onclick = () => { closeModal(); arenaSetup(); };
+}
 function header() {
+  $("#callsign").textContent = state.name;
+  $("#account-xp").style.setProperty("--xp", (levelOf(state) === 100 ? 100 : state.xp % 1000 / 10) + "%");
+  missionSummary();
   $("#coins").textContent = state.coins.toLocaleString();
   $("#crystals").textContent = state.crystals.toLocaleString();
   $("#level").textContent = String(levelOf(state)).padStart(2, "0");
@@ -115,11 +140,6 @@ function header() {
     `${(state.owned.length / skins.length) * 100}%`;
 }
 function addUI() {
-  $("#enter-range").insertAdjacentHTML(
-    "beforebegin",
-    '<button class="button primary" id="play-bots">PLAY VS BOTS <b>3v3</b></button>',
-  );
-  $("#enter-range").classList.replace("primary", "ghost");
   $("#game-hud").insertAdjacentHTML(
     "beforeend",
     '<div id="arena-hud" class="hidden"><div id="arena-score"></div><div id="arena-health"></div><div id="arena-feed"></div><div id="arena-death" class="hidden"></div><div id="arena-board" class="hidden"></div></div><div id="damage-vignette"></div>',
@@ -127,10 +147,6 @@ function addUI() {
   $(".collection-aside").insertAdjacentHTML(
     "beforeend",
     '<label class="select-wrap"><span>UNLOCK SOURCE</span><select id="source-filter"><option value="all">All sources</option><option value="case">Case reward pool</option><option value="pass">Battle Pass exclusives</option><option value="retired">Retired</option></select></label>',
-  );
-  $(".main-nav").insertAdjacentHTML(
-    "beforeend",
-    '<button class="nav-item" data-page="trade">TRADE <i>06</i></button>',
   );
   $("#page-inventory .tabs").insertAdjacentHTML(
     "beforeend",
@@ -569,6 +585,7 @@ function startSession(range) {
   $("#arena-hud").classList.add("hidden");
   session = true;
   game.setRange(range);
+  if (range) resetStats();
   document.body.classList.add("in-session");
   $("#game-hud").classList.remove("hidden");
   $("#game-hud .hud-top .eyebrow").textContent = range
@@ -579,14 +596,15 @@ function startSession(range) {
   $("#pause-armory").classList.toggle("hidden", !range);
   game.lock();
   toast(
-    range
-      ? "WASD move · F tap: +35 HP / hold 3s: full heal · R reload · Q armory · ESC pause"
+    game.touch ? "Left stick to move · Swipe to look" : range
+      ? "WASD move · R reload · Q armory · ESC pause"
       : "Explore the Nexus. Press E at terminals to interact.",
   );
 }
 function endSession() {
   session = false;
-  document.exitPointerLock?.();
+  header();
+  game.unlock();
   game.setRange(false);
   game.setSkin(skinById(state.equipped[game.weapon]));
   game.exploring = false;
@@ -596,6 +614,7 @@ function endSession() {
   $("#game-hud").classList.add("hidden");
   $("#session-pause").classList.add("hidden");
   $("#weapon-picker").classList.add("hidden");
+  $("#toast").classList.remove("show");
   drillEnd = 0;
 }
 function updateWeaponHUD() {
@@ -610,11 +629,11 @@ function selectWeapon(name, skin) {
   game.setWeapon(name, skin || skinById(state.equipped[name]));
   game.setCharm(state.charm);
   updateWeaponHUD();
-  if ($("#practice-skin")) renderPracticeSkins();
+  if (game.inRange) renderPracticeSkins();
 }
 function picker(type = game.cfg.type) {
   if (!game.inRange) return toast("The full armory is available in practice.");
-  document.exitPointerLock?.();
+  game.unlock();
   $("#weapon-picker").classList.remove("hidden");
   renderWeapons(type);
   renderPracticeSkins();
@@ -664,24 +683,81 @@ function renderStats() {
     (s.shots ? Math.round((s.hits / s.shots) * 100) : 0) + "%";
   $("#damage-count").textContent = Math.round(s.damage);
 }
+const modeNames = {
+  tdm: "Team Deathmatch", elimination: "Elimination",
+  control: "Control Point", hardpoint: "Hardpoint", arsenal: "Arsenal",
+};
+const modeRules = {
+  tdm: "Your squad wins with 15 eliminations. Respawn after 3 seconds.",
+  elimination: "Win 5 rounds. One life per round. After 45s the squad with more survivors wins, then total HP breaks ties.",
+  control: "Hold the center to score each second. A tie in the zone stops scoring. First to 60 wins.",
+  hardpoint: "Hold the marked zone to reach 60 points. The zone moves every 20 seconds.",
+  arsenal: "Race the leading enemy bot to 8 eliminations. Each elimination advances your weapon.",
+};
+const mapNames = {
+  nexus: "Nexus Grid", crossfire: "Crossfire", pillars: "Pillars",
+  arena: "Whiteout", foundry: "Foundry", dunes: "Dunes",
+};
+function options(choices, selection) {
+  return Object.entries(choices).map(([key, label]) =>
+    `<option value="${key}" ${selection === key ? "selected" : ""}>${label}</option>`).join("");
+}
 function arenaSetup() {
   if (session) endSession();
-  modal(
-    `<p class="eyebrow">SINGLE PLAYER // LOCAL BOT MATCH</p><h3>BREACH THE ARENA.</h3><p>You + 2 allied bots versus 3 enemy bots. Find glowing health and ammo pickups during matches. Choose a mode and map. Escape pauses everyone.</p><label class="settings-label">GAME MODE <select id="arena-mode"><option value="tdm" ${state.arenaMode === "tdm" ? "selected" : ""}>Team Deathmatch · first to 15 eliminations</option><option value="elimination" ${state.arenaMode === "elimination" ? "selected" : ""}>Elimination · first to 5 squad rounds</option><option value="control" ${state.arenaMode === "control" ? "selected" : ""}>Control Point · hold center to 60</option><option value="hardpoint" ${state.arenaMode === "hardpoint" ? "selected" : ""}>Hardpoint · rotating zones, first to 60</option><option value="arsenal" ${state.arenaMode === "arsenal" ? "selected" : ""}>Arsenal · get 8 eliminations, upgrade each kill</option></select></label><label class="settings-label">BOT DIFFICULTY <select id="bot-difficulty">${["recruit", "operative", "veteran"].map((d) => `<option ${state.botDifficulty === d ? "selected" : ""}>${d}</option>`).join("")}</select></label><label class="settings-label">MAP <select id="arena-map"><option value="nexus" ${state.arenaMap === "nexus" ? "selected" : ""}>Nexus Grid</option><option value="crossfire" ${state.arenaMap === "crossfire" ? "selected" : ""}>Crossfire</option><option value="pillars" ${state.arenaMap === "pillars" ? "selected" : ""}>Pillars</option><option value="arena" ${state.arenaMap === "arena" ? "selected" : ""}>Arena · Whiteout</option><option value="foundry" ${state.arenaMap === "foundry" ? "selected" : ""}>Foundry · Furnace</option><option value="dunes" ${state.arenaMap === "dunes" ? "selected" : ""}>Dunes · Sunbreak</option></select></label><div class="arena-loadout">${Object.entries(
-      weapons,
-    )
-      .map(
-        ([category, names]) =>
-          `<label>${category.toUpperCase()}<select id="arena-${category}">${names.map((name) => `<option ${state.loadout[category] === name ? "selected" : ""}>${name}</option>`).join("")}</select></label>`,
-      )
-      .join(
-        "",
-      )}</div><button class="button primary" id="start-bot-match">START BOT MATCH</button>`,
-  );
+  modal(`<div class="match-setup">
+    <p class="eyebrow">SINGLE PLAYER &nbsp; / &nbsp; 3v3</p>
+    <h3>PLAY VS BOTS</h3>
+    <div class="match-config">
+      <div class="arena-picker">
+        <div class="map-preview">
+          <img id="map-thumb" alt="">
+          <button class="prev-map" aria-label="Previous map">‹</button>
+          <button class="next-map" aria-label="Next map">›</button>
+        </div>
+        <label>Map <select id="arena-map">${options(mapNames, state.arenaMap)}</select></label>
+      </div>
+      <div class="match-rules">
+        <label>Game mode <select id="arena-mode">${options(modeNames, state.arenaMode)}</select></label>
+        <p id="mode-rules"></p>
+        <label>Bot difficulty <select id="bot-difficulty">${options({
+          recruit: "Recruit", operative: "Operative", veteran: "Veteran",
+        }, state.botDifficulty)}</select></label>
+      </div>
+    </div>
+    <div class="arena-loadout">${Object.entries(weapons).map(([category, names], i) =>
+      `<label><span><b>0${i+1}</b> ${category}</span>
+        <select id="arena-${category}">${names.map((name) =>
+          `<option ${state.loadout[category] === name ? "selected" : ""}>${name}</option>`).join("")}</select>
+      </label>`).join("")}
+    </div>
+    <div class="arsenal-kit" hidden>${weapons.primary.slice(0, 8).map((name, i) =>
+      `<span>${i + 1} &nbsp; ${name}</span>`).join("")}</div>
+    <div class="launch-row">
+      <p><strong class="cyan-team">You + 2 allied bots</strong> vs <strong class="ember-team">3 enemy bots</strong></p>
+      <button class="button primary" id="start-bot-match">START MATCH <b>→</b></button>
+    </div></div>`);
+  const maps = $("#arena-map"), mode = $("#arena-mode");
+  maps.onchange = () => {
+    $("#map-thumb").src = "assets/maps/" + maps.value + ".webp";
+    $("#map-thumb").alt = mapNames[maps.value] + " arena";
+  };
+  for (const [selector, step] of [[".prev-map", -1], [".next-map", 1]]) {
+    $(selector).onclick = () => {
+      maps.selectedIndex = (maps.selectedIndex + maps.length + step) % maps.length;
+      maps.onchange();
+    };
+  }
+  mode.onchange = () => {
+    $("#mode-rules").textContent = modeRules[mode.value];
+    $(".arena-loadout").hidden = mode.value === "arsenal";
+    $(".arsenal-kit").hidden = mode.value !== "arsenal";
+  };
+  maps.onchange();
+  mode.onchange();
   $("#start-bot-match").onclick = () => {
-    state.arenaMode = $("#arena-mode").value;
+    state.arenaMode = mode.value;
     state.botDifficulty = $("#bot-difficulty").value;
-    state.arenaMap = $("#arena-map").value;
+    state.arenaMap = maps.value;
     for (const category of Object.keys(weapons))
       state.loadout[category] = $("#arena-" + category).value;
     persist();
@@ -689,29 +765,23 @@ function arenaSetup() {
   };
 }
 function startBotMatch() {
-  game.setRange(false);
+  if (game.inArena) endSession();
   closeModal();
   session = true;
   drillEnd = 0;
   resetStats();
   game.startArena({ difficulty: state.botDifficulty, map: state.arenaMap, mode: state.arenaMode });
   selectWeapon(game.arena.mode === "arsenal" ? weapons.primary[0] : state.loadout.primary);
-  game.setCharm(state.charm);
   document.body.classList.add("in-session", "in-arena");
   $("#game-hud").classList.remove("hidden");
   $("#arena-hud").classList.remove("hidden");
   $(".hud-bottom").classList.remove("hidden");
   $("#pause-armory").classList.add("hidden");
   $("#arena-board").classList.add("hidden");
-  $("#game-hud .hud-top .eyebrow").textContent =
-    `BOT ARENA // ${game.arena.mode.toUpperCase()} // ${state.botDifficulty.toUpperCase()}`;
+  $("#game-hud .hud-top .eyebrow").textContent = mapNames[state.arenaMap];
+  $("#toast").classList.remove("show");
   renderArenaHUD();
   game.lock();
-  toast(
-    game.arena.mode === "arsenal"
-      ? "Get eliminations to upgrade weapons · F heal · Right mouse aim · TAB scoreboard · ESC pause"
-      : "1–4 loadout · F tap: +35 HP / hold 3s: full heal · Right mouse aim · R reload · TAB scoreboard · ESC pause",
-  );
 }
 function renderArenaHUD() {
   if (!game.inArena) return;
@@ -749,17 +819,37 @@ function matchFinished(result) {
     coins = 100 + result.kills * 15 + (result.won ? 300 : 0);
   state.xp += xp;
   state.coins += coins;
-  record(
-    state,
-    `Bot match ${result.draw ? "draw" : result.won ? "won" : "lost"} · ${result.score[0]}:${result.score[1]} · ${result.kills} K / ${result.deaths} D · +${xp} XP · +${coins} gold`,
+  const completed = completeMatch(state, result);
+  const bonus = completed.reduce((n, goal) => n + goal.xp, 0);
+  const individual = result.mode === "arsenal";
+  record(state,
+    `${modeNames[result.mode]} · ${mapNames[result.map]} · ${result.draw ? "Draw" : result.won ? "Won" : "Lost"} · ${result.score[0]}–${result.score[1]} · ${result.kills} K / ${result.deaths} D · +${xp + bonus} XP · +${coins} gold`,
     "match",
   );
   commit();
+  game.sound.tone(result.won ? 330 : 420, .7, "triangle", result.won ? 880 : 175);
+  $("#toast").classList.remove("show");
   modal(
-    `<p class="eyebrow">${(result.mode || "tdm").toUpperCase()} // LOCAL BOT MATCH // ${result.difficulty.toUpperCase()}</p><h3>${result.draw ? "DRAW" : result.won ? "VICTORY. SIGNAL SECURED." : "DEFEAT. REENTER THE RIFT."}</h3><div class="match-final-score"><span class="cyan-team">${result.mode === "arsenal" ? "YOU " + result.kills : "CYAN " + result.score[0]}</span><span class="ember-team">${result.score[1]} EMBER</span></div><p>${result.kills} eliminations / ${result.deaths} deaths<br>Earned ${xp} XP and ${coins} gold. Spend gold on skins in the Exchange. Rewards saved.</p><button id="rematch-bots" class="button primary">PLAY AGAIN</button><button id="results-hub" class="button ghost">RETURN TO LOBBY</button>`,
+    `<p class="eyebrow">${mapNames[result.map].toUpperCase()} / ${modeNames[result.mode].toUpperCase()} / ${result.difficulty.toUpperCase()}</p>
+    <h3>${result.draw ? "DRAW" : result.won ? "VICTORY. SIGNAL SECURED." : "DEFEAT. REENTER THE RIFT."}</h3>
+    <div class="match-final-score">
+      <span class="cyan-team">${individual ? "YOU" : "CYAN"} ${result.score[0]}</span>
+      <span class="ember-team">${result.score[1]} ${individual ? result.arsenalLeader : "EMBER"}</span>
+    </div>
+    <p>${result.kills} eliminations &nbsp; / &nbsp; ${result.deaths} deaths &nbsp; / &nbsp; ${Math.round(game.session.damage)} damage</p>
+    <div class="earned">+${xp + bonus} XP &nbsp; · &nbsp; +${coins} GOLD</div>
+    ${completed.map((g) => `<p>✓ ${g.label} &nbsp; · &nbsp; +${g.xp} XP included</p>`).join("")}
+    <div class="result-actions"><button id="rematch-bots" class="button primary">PLAY AGAIN</button>
+    <button id="change-match" class="button ghost">CHANGE MATCH</button>
+    <button id="results-hub" class="button ghost">RETURN TO LOBBY</button></div>`,
   );
-  $("#modal .modal-close").disabled = true;
+  $("#modal .modal-close").hidden = true;
   $("#rematch-bots").onclick = startBotMatch;
+  $("#change-match").onclick = () => {
+    endSession();
+    closeModal();
+    arenaSetup();
+  };
   $("#results-hub").onclick = () => {
     endSession();
     closeModal();
@@ -841,10 +931,29 @@ function caseDialog(c) {
     }, 3800);
   };
 }
-function settings() {
+function controls() {
+  if (game.touch) {
+    modal(`<p class="eyebrow">TOUCH</p><h3>CONTROLS</h3><p>Move with the left stick. Push all the way to sprint. Swipe the right side to look. Drag on the fire button to aim while firing.</p><p>Tap the medkit for 35 HP or hold it for 3 seconds for a full heal. Rally calls both allied bots to your position for 8 seconds.</p>`);
+    return;
+  }
+  const pairs = [
+    ["W A S D", "Move"], ["Shift", "Sprint"], ["Space", "Jump"],
+    ["C / Ctrl", "Crouch"], ["Shift + Ctrl", "Slide while sprinting"],
+    ["Mouse 1 / 2", "Fire or deploy / aim"], ["R", "Reload"], ["I", "Inspect"],
+    ["1–4 / Wheel", "Change slot"], ["F", "Tap to heal 35 HP, hold 3s for full health"],
+    ["E", "Interact in the hub or range"], ["Q", "Practice armory and drill"],
+    ["G", "Rally both allied bots at your location for 8s"], ["Tab", "Hold for scoreboard"], ["Esc", "Pause or release mouse"],
+  ];
+  modal(`<p class="eyebrow">KEYBOARD & MOUSE</p><h3>CONTROLS</h3>
+    <div class="keys-list">${pairs.map(([key, action]) => `<kbd>${key}</kbd><span>${action}</span>`).join("")}</div>`);
+}
+function settings(paused = false) {
   modal(
     `<p class="eyebrow">RIFT // SYSTEM CONFIGURATION</p><h3>MAKE IT YOURS.</h3><label class="settings-label">GRAPHICS <select id="quality">${["low", "medium", "high", "ultra"].map((q) => `<option ${state.settings.quality === q ? "selected" : ""}>${q}</option>`).join("")}</select></label><label class="settings-label">VOLUME <input id="volume" type="range" min="0" max="1" step=".05" value="${state.settings.volume}"></label><label class="settings-label">MOUSE SENSITIVITY <input id="sensitivity" type="range" min=".2" max="3" step=".1" value="${state.settings.sensitivity}"></label><p>WASD move · Shift sprint · Space jump · Ctrl crouch / slide · Q armory · R reload · I inspect · E interact · 1–4 slots · mouse wheel switch · ESC pause</p><div class="modal-actions"><button id="save-settings" class="button primary">SAVE SETTINGS</button><button id="export-save" class="button ghost">EXPORT SAVE</button><button id="import-save" class="button ghost">IMPORT SAVE</button><button id="test-currency" class="button ghost">ADD TEST CURRENCY</button></div><input id="save-file" class="hidden" type="file" accept="application/json"><p><small>Development build · All currency is fictional. Real-money payments are disabled. Test balance grants are recorded.</small></p>`,
   );
+  if (paused) {
+    for (const button of [$("#import-save"), $("#test-currency")]) button.hidden = true;
+  }
   $("#save-settings").onclick = () => {
     state.settings = {
       quality: $("#quality").value,
@@ -898,6 +1007,25 @@ function settings() {
 }
 function wire() {
   $("#play-bots").onclick = arenaSetup;
+  $("#featured-preview").onclick = () => showSkin(skinById("Plasma AR:THE LAST ARTIFACT"));
+  $("#missions").onclick = missions;
+  $("#controls-button").onclick = controls;
+  $("#pause-controls").onclick = controls;
+  $("#pause-settings").onclick = () => settings(true);
+  const full = $("#fullscreen-button");
+  full.hidden = !document.fullscreenEnabled;
+  full.onclick = async () => {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await document.documentElement.requestFullscreen();
+    } catch { toast("Fullscreen unavailable in this browser."); }
+  };
+  document.addEventListener("fullscreenchange", () => {
+    full.querySelector("span").textContent = document.fullscreenElement ? "Exit fullscreen" : "Fullscreen";
+  });
+  $("#embers").innerHTML = Array.from({ length: 42 }, (_, i) =>
+    `<i style="left:${(i*13.2)%100}%;bottom:${(i*23)%78}%;animation-delay:-${i*0.41}s;animation-duration:${4+i%6}s"></i>`
+  ).join("");
   document.body.addEventListener("click", (e) => {
     const b = e.target.closest("[data-page]");
     if (b) {
@@ -915,7 +1043,7 @@ function wire() {
     endSession();
     navigate("home");
   };
-  $("#settings-button").onclick = settings;
+  $("#settings-button").onclick = () => settings();
   $("#resume-session").onclick = () => game.lock();
   $("#pause-hub").onclick = () => {
     endSession();
@@ -1031,7 +1159,7 @@ function wire() {
     if (e.code === "Tab" && !$("#modal").classList.contains("hidden")) {
       const f = [
         ...$("#modal").querySelectorAll("button:not([disabled]),input,select"),
-      ].filter((el) => !el.classList.contains("hidden"));
+      ].filter((el) => el.getClientRects().length);
       if (f.length) {
         if (e.shiftKey && document.activeElement === f[0]) {
           e.preventDefault();
@@ -1049,14 +1177,15 @@ function wire() {
       return;
     }
     if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || !session) return;
-    if (e.code === "KeyQ" && game.inRange) {
+    if (e.code === "KeyQ" && game.inRange && !e.repeat && $("#modal").classList.contains("hidden")) {
       e.preventDefault();
       if ($("#weapon-picker").classList.contains("hidden")) picker();
       else closePicker();
     }
     if (game.locked && /^Digit[1-4]$/.test(e.code)) {
+      if (!game.canAct() || e.repeat || !game.inArena && !game.inRange) return;
       if (game.inArena && game.arena.mode === "arsenal") {
-        if (e.code === "Digit1")
+        if (e.code === "Digit1" && game.weapon !== game.arena.arsenalWeapons[game.arena.arsenalKills])
           selectWeapon(
             game.arena.arsenalWeapons[
               Math.min(game.arena.arsenalKills, game.arena.targetScore - 1)
@@ -1073,6 +1202,7 @@ function wire() {
   window.addEventListener(
     "wheel",
     (e) => {
+      if (!game.canAct()) return;
       if (game.locked && game.inArena && game.arena.mode === "arsenal") {
         return;
       } else if (game.locked && game.inArena) {
@@ -1099,7 +1229,7 @@ function wire() {
   });
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) {
-      if (game.inArena) document.exitPointerLock?.();
+      game.unlock();
       game.keys = {};
       game.held = false;
       writeSave(state);
@@ -1111,6 +1241,7 @@ try {
   iconRenderer = new Preview();
   game = new RiftWorld({
     matchEnd: matchFinished,
+    upgrade: (name) => selectWeapon(name),
     hurt: () => {
       const vignette = $("#damage-vignette");
       vignette?.classList.remove("hurt");
@@ -1121,9 +1252,14 @@ try {
     },
     message: toast,
     interact: navigate,
-    prompt: (text) => ($("#use-prompt").textContent = text),
-    lock: (locked) =>
-      $("#session-pause").classList.toggle("hidden", locked || !session),
+    prompt: (text) => {
+      const prompt = game?.touch ? text.replace("[E]", "USE") : text;
+      if ($("#use-prompt").textContent !== prompt) $("#use-prompt").textContent = prompt;
+    },
+    lock: (locked) => {
+      $("#session-pause").classList.toggle("hidden", locked || !session || game.arena.finished);
+      if (!locked) $("#arena-board").classList.add("hidden");
+    },
     ammo: (n, reloading) => {
       if (game)
         $("#ammo-count").textContent = reloading
@@ -1143,8 +1279,8 @@ try {
       renderStats();
     },
     hit: ({ killed }) => {
-      state.xp += 3;
-      if (killed) {
+      if (game.inRange) state.xp += 3;
+      if (killed && game.inRange) {
         state.kills++;
         state.xp += 25;
         if (drillEnd) drillKills++;
@@ -1163,10 +1299,16 @@ try {
   game.setSkin(skinById(state.equipped[game.weapon]));
   addUI();
   wire();
+  setupTouch(game);
   header();
   setInterval(() => {
     renderArenaHUD();
-    const epoch = Math.floor(Date.now() / 86400000);
+    const epoch = today();
+    if (state.daily.day !== epoch) {
+      state.daily = dailyProgress();
+      missionSummary();
+      if ($("#mission-play") && !$("#modal").classList.contains("hidden")) missions();
+    }
     if (state.shopEpoch !== epoch) {
       state.shopEpoch = epoch;
       persist();

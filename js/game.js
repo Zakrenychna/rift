@@ -56,8 +56,8 @@ export class RiftWorld {
     this.inspectEnd = 0;
     this.slideEnd = 0;
     this.held = false;
-    this.medkitStarted = null;
-    this.medkitUsed = false;
+    this.resetMedkit();
+    this.scanUntil = 0;
     this.elapsed = 0;
     this.playTime = 0;
     this.session = { shots: 0, hits: 0, kills: 0, damage: 0 };
@@ -113,19 +113,13 @@ export class RiftWorld {
       this.renderer.setSize(innerWidth, innerHeight);
     });
     window.addEventListener("blur", () => {
-      this.keys = {};
-      this.held = false;
-      this.medkitStarted = null;
+      if (this.locked) this.unlock();
     });
     document.addEventListener("pointerlockchange", () => {
-      this.locked = document.pointerLockElement === this.renderer.domElement;
-      this.keys = {};
-      this.held = false;
-      this.aiming = false;
-      if (!this.locked) this.medkitStarted = null;
-      document.body.classList.toggle("pointer-locked", this.locked);
-      this.events.lock?.(this.locked);
+      if (!this.touch)
+        this.setLocked(document.pointerLockElement === this.renderer.domElement);
     });
+    document.addEventListener("pointerlockerror", () => this.lockFailed());
     document.addEventListener("mousemove", (e) => {
       if (!this.locked) return;
       this.yaw -= e.movementX * 0.002 * this.sensitivity;
@@ -137,14 +131,19 @@ export class RiftWorld {
     });
     window.addEventListener("keydown", (e) => {
       if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
-      if (!this.locked) return;
+      if (!this.locked || !this.canAct()) return;
       this.keys[e.code] = true;
       if (["Space", "Tab"].includes(e.code)) e.preventDefault();
+      if (e.code === "KeyG" && !e.repeat && this.inArena && this.arena.rally()) {
+        this.sound.tone(650, .22, "sine", 1050);
+        this.events.message?.("Rally point placed · Allies regroup for 8s");
+      }
+      if (this.inArena && this.arena.time < this.arena.warmup) return;
       if (e.code === "Space" && this.onGround) {
         this.velocityY = 6.8;
         this.onGround = false;
       }
-      if (e.code === "ControlLeft" && this.keys.ShiftLeft && this.onGround) {
+      if (["ControlLeft", "KeyC"].includes(e.code) && !e.repeat && this.keys.ShiftLeft && this.onGround && this.elapsed >= this.slideEnd + 0.45) {
         this.slideEnd = this.elapsed + 0.75;
         this.velocity.set(
           -Math.sin(this.yaw) * 14,
@@ -155,20 +154,20 @@ export class RiftWorld {
       if (e.code === "KeyR") this.reload();
       if (e.code === "KeyI") this.inspect();
       if (e.code === "KeyE") this.interact();
-      if (e.code === "KeyF" && !e.repeat && (this.inRange || this.inArena)) {
+      if (e.code === "KeyF" && !e.repeat && this.inArena && this.elapsed >= this.medkitReadyAt) {
+        if (this.health >= 100) return;
         this.medkitStarted = this.elapsed;
-        this.medkitUsed = false;
       }
     });
     window.addEventListener("keyup", (e) => {
       this.keys[e.code] = false;
       if (e.code === "KeyF" && this.medkitStarted !== null) {
-        if (!this.medkitUsed && this.elapsed - this.medkitStarted < 3)
-          this.healPlayer(35);
+        this.healPlayer(this.elapsed - this.medkitStarted >= 3 ? 100 : 35);
         this.medkitStarted = null;
       }
     });
     this.renderer.domElement.addEventListener("mousedown", (e) => {
+      if (!this.locked || !this.canAct() || this.touch) return;
       if (e.button === 2) {
         this.aiming = true;
         return;
@@ -179,31 +178,83 @@ export class RiftWorld {
         this.shoot();
       }
     });
-    window.addEventListener("mouseup", () => {
-      this.held = false;
-      this.aiming = false;
+    window.addEventListener("mouseup", (e) => {
+      if (e.button === 0) this.held = false;
+      if (e.button === 2) this.aiming = false;
     });
     this.renderer.domElement.addEventListener("contextmenu", (e) =>
       e.preventDefault(),
     );
     this.renderer.domElement.addEventListener("click", () => {
-      if (!this.locked && (this.exploring || this.inRange)) this.lock();
+      if (!this.touch && !this.locked && this.exploring && !this.arena.finished) this.lock();
     });
+  }
+  canAct() {
+    return !this.inArena || (this.arena.player.active && !this.arena.finished && !this.arena.roundResetAt);
+  }
+  setLocked(value) {
+    this.locked = value;
+    this.keys = {};
+    this.held = this.aiming = false;
+    this.medkitStarted = null;
+    this.burstLeft = undefined;
+    document.body.classList.toggle("pointer-locked", value);
+    this.events.lock?.(value);
+  }
+  unlock() {
+    if (document.pointerLockElement) document.exitPointerLock();
+    if (this.locked) this.setLocked(false);
+  }
+  lockFailed() {
+    if (this.locked || !this.exploring) return;
+    this.setLocked(false);
+    this.events.message?.("Mouse capture failed. Select Resume to try again.");
   }
   lock() {
     this.exploring = true;
+    document.activeElement?.blur();
+    if (this.touch) return this.setLocked(true);
     try {
-      const p = this.renderer.domElement.requestPointerLock();
-      p?.catch(() =>
-        this.events.message?.("Click the scene to capture your mouse."),
-      );
+      this.renderer.domElement.requestPointerLock()?.catch(() => this.lockFailed());
     } catch {
-      this.events.message?.("Click the scene to capture your mouse.");
+      this.lockFailed();
+    }
+  }
+  removeEffect(effect) {
+    effect.restore?.();
+    if (effect.mesh) {
+      this.scene.remove(effect.mesh);
+      effect.mesh.geometry?.dispose();
+      effect.mesh.material?.map?.dispose();
+      effect.mesh.material?.dispose();
     }
   }
   setRange(value) {
     this.spriteFX.clear();
     this.arena.stop();
+    this.effects.forEach((e) => this.removeEffect(e));
+    this.effects = [];
+    this.colliders = this.colliders.filter((c) => !c.expires);
+    this.keys = {};
+    this.resetMedkit();
+    this.burstLeft = undefined;
+    this.slideEnd = this.inspectEnd = this.scanUntil = this.timeEnd = 0;
+    this.aiming = this.held = false;
+    this.height = 1.7;
+    this.onGround = true;
+    this.camera.fov = 72;
+    this.camera.updateProjectionMatrix();
+    this.lastShot = -Infinity;
+    this.nearest = null;
+    this.events.prompt?.("");
+    if (value) {
+      for (const target of this.targets) {
+        target.visible = target.userData.active = true;
+        target.userData.hp = 100;
+        target.userData.liftEnd = 0;
+        target.position.y = 0;
+      }
+    }
     this.inArena = false;
     this.inRange = value;
     this.exploring = true;
@@ -222,13 +273,17 @@ export class RiftWorld {
     this.ammo = this.cfg.magazine;
     this.events.ammo?.(this.ammo, false);
   }
+  resetMedkit() {
+    this.medkitStarted = null;
+    this.medkitReadyAt = 0;
+  }
   healPlayer(amount) {
-    if (this.inArena) {
-      if (this.arena.player.active) this.arena.healPlayer(amount);
-    } else {
-      this.health = Math.min(100, this.health + amount);
-    }
-    this.events.message?.(amount === 35 ? "Quick medkit used · +35 HP." : "Full medkit used · health restored.");
+    if (!this.inArena || !this.locked || !this.canAct() || this.elapsed < this.medkitReadyAt || this.health >= 100) return;
+    const before = this.health;
+    this.arena.healPlayer(amount);
+    this.medkitReadyAt = this.elapsed + (amount === 35 ? 9 : 15);
+    this.sound.tone(380, 0.3, "sine", 880);
+    this.events.message?.(`Medkit · +${Math.ceil(this.health - before)} HP`);
   }
   startArena(options) {
     this.setRange(false);
@@ -256,6 +311,8 @@ export class RiftWorld {
     this.gun.position.set(0.3, -0.3, -0.55);
     this.gun.scale.setScalar(0.58);
     this.camera.add(this.gun);
+    // The view model follows the camera and should never cast a floating shadow.
+    this.gun.traverse((part) => { part.castShadow = part.receiveShadow = false; });
     this.gun.visible =
       this.inRange || (this.inArena && this.arena.player.active);
     this.ammo = this.inArena
@@ -369,10 +426,8 @@ export class RiftWorld {
     const cfg = this.cfg;
     if (
       !(this.inRange || this.inArena) ||
-      (this.inArena &&
-        (!this.arena.player.active ||
-          this.arena.finished ||
-          this.arena.time < this.arena.warmup)) ||
+      !this.canAct() ||
+      (this.inArena && this.arena.time < this.arena.warmup) ||
       !this.locked ||
       this.reloadEnd ||
       this.elapsed - this.lastShot < 60 / cfg.rpm
@@ -393,7 +448,10 @@ export class RiftWorld {
     if (this.inArena) this.arena.hearShot(0, this.position);
     this.camera.updateMatrixWorld();
     if (cfg.type === "utility") {
-      this.useUtility();
+      if (this.useUtility() === false) {
+        this.ammo++;
+        this.events.ammo?.(this.ammo, false);
+      }
       return;
     }
     if (cfg.type !== "melee" && cfg.model !== "dagger") {
@@ -449,12 +507,11 @@ export class RiftWorld {
         );
         if (!blocked) {
           end = h.point;
-          hitAny = true;
-          this.damageTarget(
+          hitAny = this.damageTarget(
             h.object.parent,
             cfg.damage * (h.object.userData.head ? 2 : 1),
             h.point,
-          );
+          ) || hitAny;
         }
       }
       const trail =
@@ -514,6 +571,7 @@ export class RiftWorld {
       killed ? "#ffb47a" : "#ffffff",
     );
     this.effects.push({ mesh: label, end: this.elapsed + 0.65, label: true });
+    return true;
   }
   tracer(end, color, melee) {
     if (melee) {
@@ -557,6 +615,11 @@ export class RiftWorld {
         expires: this.elapsed + 6,
         arenaMapPiece: this.inArena,
       };
+      if (this.inArena && this.arena.wallOverlapsActor(wallCollider)) {
+        this.events.message?.("Barrier blocked · Choose a clear spot");
+        geo.dispose();
+        return false;
+      }
       this.colliders.push(wallCollider);
     }
     if (model === "drone") {
@@ -578,6 +641,7 @@ export class RiftWorld {
       geo = new THREE.TorusGeometry(1, 0.09, 10, 40);
     }
     if (model === "scanner") {
+      this.scanUntil = this.elapsed + 5;
       const scanned = this.combatTargets();
       for (const target of scanned)
         for (const child of target.children)
@@ -670,7 +734,7 @@ export class RiftWorld {
     const t = this.elapsed;
     if (
       this.locked &&
-      (!this.inArena || (this.arena.player.active && !this.arena.finished))
+      this.canAct() && (!this.inArena || this.arena.time >= this.arena.warmup)
     ) {
       this.playTime += dt;
       const moving = !!(
@@ -731,9 +795,9 @@ export class RiftWorld {
       );
       this.camera.updateProjectionMatrix();
       if (this.held && this.cfg.automatic) this.shoot();
-    } else if (!this.exploring) {
-      this.camera.position.set(14, 5.2, 21);
-      this.camera.lookAt(0, 4, -10);
+    } else if (this.inArena && this.arena.player.active) {
+      this.camera.position.copy(this.position);
+      this.camera.rotation.set(this.pitch, this.yaw, 0);
     }
     this.nearest = this.stations
       .filter(
@@ -813,13 +877,7 @@ export class RiftWorld {
     this.colliders = this.colliders.filter((c) => !c.expires || c.expires > t);
     this.effects = this.effects.filter((e) => {
       if (t >= e.end) {
-        e.restore?.();
-        if (e.mesh) {
-          this.scene.remove(e.mesh);
-          e.mesh.geometry?.dispose();
-          e.mesh.material?.map?.dispose();
-          e.mesh.material?.dispose();
-        }
+        this.removeEffect(e);
         return false;
       }
       if (e.velocity) e.mesh.position.addScaledVector(e.velocity, dt);
@@ -835,20 +893,27 @@ export class RiftWorld {
     this.arena.update(dt);
     if (
       this.medkitStarted !== null &&
-      !this.medkitUsed &&
+      this.canAct() &&
       this.elapsed - this.medkitStarted >= 3
     ) {
       this.healPlayer(100);
-      this.medkitUsed = true;
+      this.medkitStarted = null;
     }
     this.spriteFX.update(dt);
   }
   animate() {
     requestAnimationFrame(() => this.animate());
-    const dt = Math.min(this.clock.getDelta(), 0.04);
-    const step = this.inArena && !this.locked ? 0 : dt;
-    this.elapsed += step;
-    this.update(step);
+    // Menus use their own art. A paused scene retains its last frame and
+    // simulation time, including cooldowns, reloads and practice effects.
+    let delta = Math.min(this.clock.getDelta(), 0.15);
+    if (!this.exploring || !this.locked || document.hidden) return;
+    while (delta > 0) {
+      const step = Math.min(delta, 1 / 30);
+      this.elapsed += step;
+      this.update(step);
+      delta -= step;
+      if (!this.locked) break;
+    }
     this.renderer.render(this.scene, this.camera);
   }
 }

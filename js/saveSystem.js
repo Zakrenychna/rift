@@ -1,3 +1,4 @@
+import { dailyProgress } from "./missions.js";
 import { skins, skinById, weapons } from "./data.js";
 export const SAVE_KEY = "rift.save.v2";
 export const TEST_BALANCE = { coins: 15000, crystals: 5000 };
@@ -5,6 +6,7 @@ export const freshSave = () => ({
   version: 2,
   ...TEST_BALANCE,
   xp: 0,
+  daily: dailyProgress(),
   kills: 0,
   shots: 0,
   hits: 0,
@@ -46,6 +48,7 @@ export function validateSave(input) {
     return d;
   for (const k of ["coins", "crystals", "xp", "kills", "shots", "hits"])
     d[k] = number(input[k], d[k]);
+  d.daily = dailyProgress(input.daily);
   d.hits = Math.min(d.shots, d.hits);
   for (const [category, names] of Object.entries(weapons))
     if (names.includes(input.loadout?.[category]))
