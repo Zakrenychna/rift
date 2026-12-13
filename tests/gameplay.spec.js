@@ -40,7 +40,7 @@ test("weapon firing roster, collision, sliding, cosmetics and pause invariants",
     const sameStats = stats === JSON.stringify(game.cfg);
     return { results, blocked, clear, sameStats };
   });
-  expect(results.results).toHaveLength(40);
+  expect(results.results).toHaveLength(41);
   for (const r of results.results) {
     expect(r.fired, r.name).toBe(true);
     expect(r.ammo, r.name).toBe(r.type === "melee" ? r.mag : r.mag - 1);

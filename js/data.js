@@ -2,6 +2,7 @@ export const weapons = {
   primary: [
     "Plasma AR",
     "Railgun",
+    "Sniper Rifle",
     "Cryo Rifle",
     "Double Barrel",
     "Sonic Cannon",
@@ -62,6 +63,13 @@ export const weaponSkins = {
     "Railstorm",
     "Black Hole",
     "Godbreaker",
+  ],
+  "Sniper Rifle": [
+    "Deadeye",
+    "Night Watch",
+    "Longshot",
+    "Starfall",
+    "Last Horizon",
   ],
   "Cryo Rifle": [
     "Frozen Steel",

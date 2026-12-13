@@ -13,11 +13,11 @@ Open **http://localhost:8000** in a desktop browser with WebGL. On Windows Power
 
 ## Play
 
-- **Play vs Bots** opens match setup: choose Recruit, Operative or Veteran difficulty and your four weapon slots. First team to 15 eliminations wins, with a three-minute limit. **Tab** shows the scoreboard. Matches award saved XP and coins, with career wins/kills/deaths in Profile.
+- **Play vs Bots** opens match setup: choose Team Deathmatch, squad Elimination, Control Point, rotating Hardpoint or Arsenal, plus a map, difficulty and four weapon slots. Glowing pickups restore health or refill ammo. **Tab** shows the scoreboard. Matches award saved XP and gold, with a bonus for wins; spend gold on skins in the Exchange. Career wins/kills/deaths appear in Profile.
 - **Enter Practice** opens the range; **Explore Hub** enters first-person lobby exploration.
 - **WASD** move, **Shift** sprint, **Space** jump, **Ctrl/C** crouch. Press **Ctrl while sprinting** to slide.
 - **Left mouse** fire or deploy equipment, **right mouse** aim, **R** reload, **I** inspect.
-- **Q** opens the practice armory. Select any of the **40 weapons** and test any skin immediately. Click **ESC / close** to resume.
+- **Q** opens the practice armory. Select any of the **41 weapons**, including the new Sniper Rifle, and test any skin immediately. Click **ESC / close** to resume.
 - **1–4** switch categories, **mouse wheel** cycles weapons, **E** interacts with a nearby terminal or range gate.
 - **Escape** releases the mouse and opens pause controls. Movement and firing require mouse capture.
 - Range dummies stay stationary, have 100 health, accept double headshot damage and respawn. The nearest dummy is five meters ahead; step closer for melee. Accuracy, damage and eliminations are tracked. Start the optional 60-second drill from the armory.

@@ -35,6 +35,7 @@ export const freshSave = () => ({
   arenaStats: { matches: 0, wins: 0, kills: 0, deaths: 0 },
   botDifficulty: "operative",
   arenaMap: "nexus",
+  arenaMode: "tdm",
 });
 const number = (v, def = 0) =>
   Number.isFinite(v) && v >= 0 ? Math.min(Math.floor(v), 1e9) : def;
@@ -54,8 +55,10 @@ export function validateSave(input) {
   d.arenaStats.wins = Math.min(d.arenaStats.wins, d.arenaStats.matches);
   if (["recruit", "operative", "veteran"].includes(input.botDifficulty))
     d.botDifficulty = input.botDifficulty;
-  if (["nexus", "crossfire", "pillars", "arena"].includes(input.arenaMap))
+  if (["nexus", "crossfire", "pillars", "arena", "foundry", "dunes"].includes(input.arenaMap))
     d.arenaMap = input.arenaMap;
+  if (["tdm", "elimination", "control", "hardpoint", "arsenal"].includes(input.arenaMode))
+    d.arenaMode = input.arenaMode;
   d.owned = [
     ...new Set(
       Array.isArray(input.owned)

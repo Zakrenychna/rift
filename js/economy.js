@@ -16,10 +16,17 @@ export function purchase(state, id) {
     throw Error("Earn this exclusive through the Battle Pass.");
   if (state.owned.includes(id)) throw Error("Already owned.");
   if (state[item.currency] < item.price)
-    throw Error("Insufficient " + item.currency + ".");
+    throw Error(
+      item.currency === "coins"
+        ? "Insufficient gold."
+        : "Insufficient crystals.",
+    );
   state[item.currency] -= item.price;
   grant(state, item);
-  record(state, `Purchased ${item.name} · ${item.price} ${item.currency}`);
+  record(
+    state,
+    `Purchased ${item.name} · ${item.price} ${item.currency === "coins" ? "gold" : "crystals"}`,
+  );
   return item;
 }
 export function chooseReward(c, roll, itemRoll) {
@@ -43,7 +50,7 @@ export function randomUnit() {
   return v[0] / 4294967296;
 }
 export function openCase(state, c, rng = randomUnit) {
-  if (state.coins < c.price) throw Error("Insufficient Rift Coins.");
+  if (state.coins < c.price) throw Error("Insufficient gold.");
   const roll = rng(),
     sample = rng(),
     item = chooseReward(c, roll, sample);
@@ -84,7 +91,7 @@ export function tierReward(tier) {
       value: `AFTERLIGHT ${tier}`,
       label: `AFTERLIGHT ${tier}`,
     };
-  return { kind: "coins", value: 100, label: "100 RIFT COINS" };
+  return { kind: "coins", value: 100, label: "100 GOLD" };
 }
 export function claimTier(state, tier) {
   if (

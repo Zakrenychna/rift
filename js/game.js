@@ -541,17 +541,23 @@ export class RiftWorld {
     point.y = 1;
     const model = cfg.model;
     let geo = new THREE.SphereGeometry(2, 20, 12),
-      duration = 6;
+      duration = 6,
+      wallCollider = null;
     if (["wall", "barrier"].includes(model)) {
       geo = new THREE.BoxGeometry(6, 3, 0.25);
       point.y = 1.5;
-      this.colliders.push({
+      const halfX = Math.abs(Math.cos(this.yaw)) * 3 + Math.abs(Math.sin(this.yaw)) * 0.125;
+      const halfZ = Math.abs(Math.sin(this.yaw)) * 3 + Math.abs(Math.cos(this.yaw)) * 0.125;
+      wallCollider = {
         x: point.x,
         z: point.z,
-        w: 3.4,
-        d: 0.5,
+        w: halfX + 0.4,
+        d: halfZ + 0.4,
+        height: 3,
         expires: this.elapsed + 6,
-      });
+        arenaMapPiece: this.inArena,
+      };
+      this.colliders.push(wallCollider);
     }
     if (model === "drone") {
       if (this.inArena) this.arena.healPlayer(30);
@@ -573,20 +579,18 @@ export class RiftWorld {
     }
     if (model === "scanner") {
       const scanned = this.combatTargets();
-      for (const t of scanned) {
-        t.children.forEach((m) => m.material?.emissive?.set("#246e88"));
-      }
-      setTimeout(
-        () =>
-          scanned.forEach((t) =>
-            t.children.forEach((m) =>
-              m.material?.emissive?.set(
-                m.material.color.getHex() === 0xff667e ? "#ff315c" : "#000000",
-              ),
-            ),
-          ),
-        5000,
-      );
+      for (const target of scanned)
+        for (const child of target.children)
+          if (child.material?.emissive) {
+            const material = child.material;
+            const original = material.emissive.getHex();
+            material.emissive.set("#62ffe2");
+            this.effects.push({
+              mesh: null,
+              end: this.elapsed + 5,
+              restore: () => material.emissive.setHex(original),
+            });
+          }
     }
     if (
       ["echo", "mine", "gravity", "magnet"].includes(model) &&
@@ -627,12 +631,14 @@ export class RiftWorld {
       }),
     );
     effect.position.copy(point);
+    if (["wall", "barrier"].includes(model)) effect.rotation.y = this.yaw;
     this.scene.add(effect);
-    if (this.inArena) this.arena.deploy(model, point, effect, duration);
+    if (this.inArena)
+      this.arena.deploy(model, point, effect, duration, wallCollider);
     this.effects.push({
       mesh: effect,
       end: this.elapsed + duration,
-      spin: true,
+      spin: !["wall", "barrier"].includes(model),
     });
     this.events.message?.(`${cfg.name} deployed · ${duration}s`);
   }
@@ -674,8 +680,11 @@ export class RiftWorld {
           this.keys.KeyD
         ),
         crouch = this.keys.ControlLeft || this.keys.KeyC,
+        slowed = this.inArena && this.arena.fields.some(
+          (field) => field.type === "time" && field.team === 1 && Math.hypot(this.position.x - field.point.x, this.position.z - field.point.z) < 6,
+        ),
         sliding = t < this.slideEnd,
-        speed = sliding ? 13 : crouch ? 2.8 : this.keys.ShiftLeft ? 9 : 5.5;
+        speed = (sliding ? 13 : crouch ? 2.8 : this.keys.ShiftLeft ? 9 : 5.5) * (slowed ? 0.4 : 1);
       const input = new THREE.Vector3(
         (this.keys.KeyD ? 1 : 0) - (this.keys.KeyA ? 1 : 0),
         0,
@@ -685,10 +694,20 @@ export class RiftWorld {
         .applyAxisAngle(new THREE.Vector3(0, 1, 0), this.yaw)
         .multiplyScalar(speed);
       this.velocity.lerp(input, 1 - Math.exp(-dt * (sliding ? 2 : 13)));
-      const nx = this.position.x + this.velocity.x * dt,
-        nz = this.position.z + this.velocity.z * dt;
-      if (this.canMove(nx, this.position.z)) this.position.x = nx;
-      if (this.canMove(this.position.x, nz)) this.position.z = nz;
+      // Sweep movement in short steps so a fast slide or a delayed frame cannot
+      // jump from one side of a thin collider to the other in a single update.
+      const moveAxis = (axis, amount) => {
+        const steps = Math.max(1, Math.ceil(Math.abs(amount) / 0.2));
+        const step = amount / steps;
+        for (let i = 0; i < steps; i++) {
+          const x = this.position.x + (axis === "x" ? step : 0);
+          const z = this.position.z + (axis === "z" ? step : 0);
+          if (!this.canMove(x, z)) break;
+          this.position[axis] += step;
+        }
+      };
+      moveAxis("x", this.velocity.x * dt);
+      moveAxis("z", this.velocity.z * dt);
       this.velocityY -= 19 * dt;
       this.position.y += this.velocityY * dt;
       this.height = THREE.MathUtils.damp(
@@ -794,10 +813,13 @@ export class RiftWorld {
     this.colliders = this.colliders.filter((c) => !c.expires || c.expires > t);
     this.effects = this.effects.filter((e) => {
       if (t >= e.end) {
-        this.scene.remove(e.mesh);
-        e.mesh.geometry?.dispose();
-        e.mesh.material?.map?.dispose();
-        e.mesh.material?.dispose();
+        e.restore?.();
+        if (e.mesh) {
+          this.scene.remove(e.mesh);
+          e.mesh.geometry?.dispose();
+          e.mesh.material?.map?.dispose();
+          e.mesh.material?.dispose();
+        }
         return false;
       }
       if (e.velocity) e.mesh.position.addScaledVector(e.velocity, dt);

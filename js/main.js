@@ -38,7 +38,7 @@ const esc = (s) =>
       ],
   );
 const money = (n, c = "coins") =>
-  `${c === "crystals" ? "✦" : "◈"} ${n.toLocaleString()}`;
+  `${c === "crystals" ? "✦" : "G"} ${n.toLocaleString()}`;
 const own = (id) => state.owned.includes(id),
   itemName = (id) => skinById(id)?.name || id;
 let state = loadSave(),
@@ -667,7 +667,7 @@ function renderStats() {
 function arenaSetup() {
   if (session) endSession();
   modal(
-    `<p class="eyebrow">SINGLE PLAYER // LOCAL BOT MATCH</p><h3>BREACH THE ARENA.</h3><p>You + 2 allied bots versus 3 enemy bots. First team to 15 eliminations wins. Three-minute limit. Bots use cover, line of sight, sound and flanking. Escape pauses everyone.</p><label class="settings-label">BOT DIFFICULTY <select id="bot-difficulty">${["recruit", "operative", "veteran"].map((d) => `<option ${state.botDifficulty === d ? "selected" : ""}>${d}</option>`).join("")}</select></label><label class="settings-label">MAP <select id="arena-map"><option value="nexus" ${state.arenaMap === "nexus" ? "selected" : ""}>Nexus Grid</option><option value="crossfire" ${state.arenaMap === "crossfire" ? "selected" : ""}>Crossfire</option><option value="pillars" ${state.arenaMap === "pillars" ? "selected" : ""}>Pillars</option><option value="arena" ${state.arenaMap === "arena" ? "selected" : ""}>Arena · Whiteout</option></select></label><div class="arena-loadout">${Object.entries(
+    `<p class="eyebrow">SINGLE PLAYER // LOCAL BOT MATCH</p><h3>BREACH THE ARENA.</h3><p>You + 2 allied bots versus 3 enemy bots. Find glowing health and ammo pickups during matches. Choose a mode and map. Escape pauses everyone.</p><label class="settings-label">GAME MODE <select id="arena-mode"><option value="tdm" ${state.arenaMode === "tdm" ? "selected" : ""}>Team Deathmatch · first to 15 eliminations</option><option value="elimination" ${state.arenaMode === "elimination" ? "selected" : ""}>Elimination · first to 5 squad rounds</option><option value="control" ${state.arenaMode === "control" ? "selected" : ""}>Control Point · hold center to 60</option><option value="hardpoint" ${state.arenaMode === "hardpoint" ? "selected" : ""}>Hardpoint · rotating zones, first to 60</option><option value="arsenal" ${state.arenaMode === "arsenal" ? "selected" : ""}>Arsenal · get 8 eliminations, upgrade each kill</option></select></label><label class="settings-label">BOT DIFFICULTY <select id="bot-difficulty">${["recruit", "operative", "veteran"].map((d) => `<option ${state.botDifficulty === d ? "selected" : ""}>${d}</option>`).join("")}</select></label><label class="settings-label">MAP <select id="arena-map"><option value="nexus" ${state.arenaMap === "nexus" ? "selected" : ""}>Nexus Grid</option><option value="crossfire" ${state.arenaMap === "crossfire" ? "selected" : ""}>Crossfire</option><option value="pillars" ${state.arenaMap === "pillars" ? "selected" : ""}>Pillars</option><option value="arena" ${state.arenaMap === "arena" ? "selected" : ""}>Arena · Whiteout</option><option value="foundry" ${state.arenaMap === "foundry" ? "selected" : ""}>Foundry · Furnace</option><option value="dunes" ${state.arenaMap === "dunes" ? "selected" : ""}>Dunes · Sunbreak</option></select></label><div class="arena-loadout">${Object.entries(
       weapons,
     )
       .map(
@@ -679,6 +679,7 @@ function arenaSetup() {
       )}</div><button class="button primary" id="start-bot-match">START BOT MATCH</button>`,
   );
   $("#start-bot-match").onclick = () => {
+    state.arenaMode = $("#arena-mode").value;
     state.botDifficulty = $("#bot-difficulty").value;
     state.arenaMap = $("#arena-map").value;
     for (const category of Object.keys(weapons))
@@ -693,8 +694,8 @@ function startBotMatch() {
   session = true;
   drillEnd = 0;
   resetStats();
-  game.startArena({ difficulty: state.botDifficulty, map: state.arenaMap });
-  selectWeapon(state.loadout.primary);
+  game.startArena({ difficulty: state.botDifficulty, map: state.arenaMap, mode: state.arenaMode });
+  selectWeapon(game.arena.mode === "arsenal" ? weapons.primary[0] : state.loadout.primary);
   game.setCharm(state.charm);
   document.body.classList.add("in-session", "in-arena");
   $("#game-hud").classList.remove("hidden");
@@ -703,11 +704,13 @@ function startBotMatch() {
   $("#pause-armory").classList.add("hidden");
   $("#arena-board").classList.add("hidden");
   $("#game-hud .hud-top .eyebrow").textContent =
-    "BOT ARENA // TEAM DEATHMATCH // " + state.botDifficulty.toUpperCase();
+    `BOT ARENA // ${game.arena.mode.toUpperCase()} // ${state.botDifficulty.toUpperCase()}`;
   renderArenaHUD();
   game.lock();
   toast(
-    "1–4 loadout · F tap: +35 HP / hold 3s: full heal · Right mouse aim · R reload · TAB scoreboard · ESC pause",
+    game.arena.mode === "arsenal"
+      ? "Get eliminations to upgrade weapons · F heal · Right mouse aim · TAB scoreboard · ESC pause"
+      : "1–4 loadout · F tap: +35 HP / hold 3s: full heal · Right mouse aim · R reload · TAB scoreboard · ESC pause",
   );
 }
 function renderArenaHUD() {
@@ -717,7 +720,7 @@ function renderArenaHUD() {
     minutes = Math.floor(time / 60),
     seconds = String(time % 60).padStart(2, "0");
   $("#arena-score").innerHTML =
-    `<span class="cyan-team">CYAN <b>${s.score[0]}</b></span><span><small>FIRST TO ${s.target}</small>${minutes}:${seconds}</span><span class="ember-team"><b>${s.score[1]}</b> EMBER</span>`;
+    `<span class="cyan-team">${s.mode === "arsenal" ? "YOU" : "CYAN"} <b>${s.mode === "arsenal" ? s.arsenalKills : s.score[0]}</b></span><span><small>${s.mode === "control" ? "HOLD THE CENTER · TO 60" : s.mode === "hardpoint" ? `HARDPOINT ${s.objectiveIndex + 1} · TO 60` : s.mode === "elimination" ? "ROUNDS · FIRST TO " + s.target : s.mode === "arsenal" ? "ARSENAL · FIRST TO 8" : "FIRST TO " + s.target}</small>${minutes}:${seconds}</span><span class="ember-team"><b>${s.score[1]}</b> EMBER</span>`;
   $("#arena-health").innerHTML =
     `<small>VITALS // ${s.kills} K / ${s.deaths} D</small><b>${Math.ceil(s.health)} <i>HP</i></b><div class="progress"><i style="width:${s.health}%"></i></div>`;
   $("#arena-feed").innerHTML = s.feed
@@ -731,9 +734,11 @@ function renderArenaHUD() {
   $("#arena-death").innerHTML =
     s.warmup > 0
       ? `<small>YOUR SQUAD IS READY</small><b>${Math.ceil(s.warmup)}</b><p>CYAN vs EMBER // LOCAL BOT MATCH</p>`
-      : `<small>ELIMINATED</small><b>${Math.ceil(s.respawn)}</b><p>RESPAWNING // YOUR SQUAD IS STILL FIGHTING</p>`;
+      : s.mode === "elimination"
+        ? `<small>SQUAD ELIMINATED</small><b>${s.roundReset > 0 ? Math.ceil(s.roundReset) : "—"}</b><p>${s.roundReset > 0 ? "NEXT ROUND STARTING" : "WAITING FOR THE ROUND TO END"}</p>`
+        : `<small>ELIMINATED</small><b>${Math.ceil(s.respawn)}</b><p>RESPAWNING // YOUR SQUAD IS STILL FIGHTING</p>`;
   $("#arena-board").innerHTML =
-    `<p class="eyebrow">LOCAL MATCH // ONE HUMAN + FIVE BOTS</p><h3>SQUAD STATUS</h3><div class="scoreboard-row"><b class="cyan-team">YOU / HUMAN</b><span>${s.kills} K / ${s.deaths} D</span><small>${s.health} HP</small></div>${s.bots.map((b) => `<div class="scoreboard-row"><b class="${b.team ? "ember-team" : "cyan-team"}">${esc(b.name)} / BOT</b><span>${b.kills} K / ${b.deaths} D</span><small>${b.active ? b.state.toUpperCase() : "RESPAWNING"}</small></div>`).join("")}`;
+    `<p class="eyebrow">LOCAL MATCH // ONE HUMAN + FIVE BOTS</p><h3>SQUAD STATUS</h3><div class="scoreboard-row"><b class="cyan-team">YOU / HUMAN</b><span>${s.kills} K / ${s.deaths} D</span><small>${s.health} HP</small></div>${s.bots.map((b) => `<div class="scoreboard-row"><b class="${b.team ? "ember-team" : "cyan-team"}">${esc(b.name)} / BOT</b><span>${b.kills} K / ${b.deaths} D</span><small>${b.active ? `${b.state.toUpperCase()} · [${b.slot}] ${esc(b.weapon)}` : "RESPAWNING"}</small></div>`).join("")}`;
 }
 function matchFinished(result) {
   state.arenaStats.matches++;
@@ -741,17 +746,17 @@ function matchFinished(result) {
   state.arenaStats.kills += result.kills;
   state.arenaStats.deaths += result.deaths;
   const xp = 100 + result.kills * 30 + (result.won ? 150 : 0),
-    coins = 100 + result.kills * 15 + (result.won ? 150 : 0);
+    coins = 100 + result.kills * 15 + (result.won ? 300 : 0);
   state.xp += xp;
   state.coins += coins;
   record(
     state,
-    `Bot match ${result.draw ? "draw" : result.won ? "won" : "lost"} · ${result.score[0]}:${result.score[1]} · ${result.kills} K / ${result.deaths} D · +${xp} XP · +${coins} coins`,
+    `Bot match ${result.draw ? "draw" : result.won ? "won" : "lost"} · ${result.score[0]}:${result.score[1]} · ${result.kills} K / ${result.deaths} D · +${xp} XP · +${coins} gold`,
     "match",
   );
   commit();
   modal(
-    `<p class="eyebrow">LOCAL BOT MATCH // ${result.difficulty.toUpperCase()}</p><h3>${result.draw ? "DRAW" : result.won ? "VICTORY. SIGNAL SECURED." : "DEFEAT. REENTER THE RIFT."}</h3><div class="match-final-score"><span class="cyan-team">CYAN ${result.score[0]}</span><span class="ember-team">${result.score[1]} EMBER</span></div><p>${result.kills} eliminations / ${result.deaths} deaths<br>Earned ${xp} XP and ${coins} Rift Coins. Rewards saved.</p><button id="rematch-bots" class="button primary">PLAY AGAIN</button><button id="results-hub" class="button ghost">RETURN TO LOBBY</button>`,
+    `<p class="eyebrow">${(result.mode || "tdm").toUpperCase()} // LOCAL BOT MATCH // ${result.difficulty.toUpperCase()}</p><h3>${result.draw ? "DRAW" : result.won ? "VICTORY. SIGNAL SECURED." : "DEFEAT. REENTER THE RIFT."}</h3><div class="match-final-score"><span class="cyan-team">${result.mode === "arsenal" ? "YOU " + result.kills : "CYAN " + result.score[0]}</span><span class="ember-team">${result.score[1]} EMBER</span></div><p>${result.kills} eliminations / ${result.deaths} deaths<br>Earned ${xp} XP and ${coins} gold. Spend gold on skins in the Exchange. Rewards saved.</p><button id="rematch-bots" class="button primary">PLAY AGAIN</button><button id="results-hub" class="button ghost">RETURN TO LOBBY</button>`,
   );
   $("#modal .modal-close").disabled = true;
   $("#rematch-bots").onclick = startBotMatch;
@@ -1050,6 +1055,15 @@ function wire() {
       else closePicker();
     }
     if (game.locked && /^Digit[1-4]$/.test(e.code)) {
+      if (game.inArena && game.arena.mode === "arsenal") {
+        if (e.code === "Digit1")
+          selectWeapon(
+            game.arena.arsenalWeapons[
+              Math.min(game.arena.arsenalKills, game.arena.targetScore - 1)
+            ],
+          );
+        return;
+      }
       const category = Object.keys(weapons)[+e.code.at(-1) - 1];
       selectWeapon(
         game.inArena ? state.loadout[category] : weapons[category][0],
@@ -1059,7 +1073,9 @@ function wire() {
   window.addEventListener(
     "wheel",
     (e) => {
-      if (game.locked && game.inArena) {
+      if (game.locked && game.inArena && game.arena.mode === "arsenal") {
+        return;
+      } else if (game.locked && game.inArena) {
         const list = Object.values(state.loadout),
           i = list.indexOf(game.weapon);
         selectWeapon(

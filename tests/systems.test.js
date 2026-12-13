@@ -22,7 +22,7 @@ import {
 import { SimulatedTrade } from "../js/trading.js";
 
 test("complete weapon and named cosmetic catalog, no duplicate identifiers", () => {
-  assert.equal(weaponData.length, 40);
+  assert.equal(weaponData.length, 41);
   assert.equal(new Set(skins.map((s) => s.id)).size, skins.length);
   assert.ok(skins.length >= 400);
   for (const [weapon, names] of Object.entries(weaponSkins))
