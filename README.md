@@ -1,30 +1,54 @@
 # RIFT // Nexus Arena
 
-A playable, local single-player FPS and cosmetic collection game built with HTML, CSS, JavaScript and Three.js. The explorable Nexus contains an animated rift, a cosmetic shop wing, collection and loadout terminals, fictional NPC concierges, a connected practice range and a separate 3v3 bot arena. One human plays with two allied bots against three enemy bots; all participants run locally.
+[Як почати гру · Українська пам’ятка](Грати.md)
 
-## Run
+A local sci-fi arena game for **one player**. Two allied bots join you against three rival bots. The match simulation, bot decisions, progression, cosmetic shop and simulated trades all run in your browser.
+
+## Play offline
+
+Open **`dist/RIFT.html`** in a WebGL-capable browser. The standalone build includes Three.js, both fonts, the artwork, the maps and the effects. It works without a server or a network connection. If you have the source checkout, generate the file once with the following commands.
 
 ```sh
-npm install
-npm start
+npm ci
+npm run build
 ```
 
-Open **http://localhost:8000** in a desktop browser with WebGL. On Windows PowerShell, use `npm.cmd` if the local execution policy blocks `npm.ps1`. The Three.js module is served from the installed local dependency. Google Fonts is optional; system fonts are used if unavailable.
+For development, run `npm start` after installing the dependencies and open **http://127.0.0.1:8000**. Rebuild the standalone file after source changes. The server listens on the local machine only.
 
-## Play
+Progress is stored in your browser. A file opened directly, a local server and a different browser may each have separate storage. Use **Settings → Local save & test currency → Export Save** before moving the game, then **Import Save** in the new copy.
 
-- **Play vs Bots** opens match setup: choose Team Deathmatch, squad Elimination, Control Point, rotating Hardpoint or Arsenal, plus a map, difficulty and four weapon slots. Glowing pickups restore health or refill ammo. **Tab** shows the scoreboard. Matches award saved XP and gold, with a bonus for wins; spend gold on skins in the Exchange. Career wins/kills/deaths appear in Profile.
-- **Enter Practice** opens the range; **Explore Hub** enters first-person lobby exploration.
-- **WASD** move, **Shift** sprint, **Space** jump, **Ctrl/C** crouch. Press **Ctrl while sprinting** to slide.
-- **Left mouse** fire or deploy equipment, **right mouse** aim, **R** reload, **I** inspect.
-- **Q** opens the practice armory. Select any of the **41 weapons**, including the new Sniper Rifle, and test any skin immediately. Click **ESC / close** to resume.
-- **1–4** switch categories, **mouse wheel** cycles weapons, **E** interacts with a nearby terminal or range gate.
-- **Escape** releases the mouse and opens pause controls. Movement and firing require mouse capture.
-- Range dummies stay stationary, have 100 health, accept double headshot damage and respawn. The nearest dummy is five meters ahead; step closer for melee. Accuracy, damage and eliminations are tracked. Start the optional 60-second drill from the armory.
+## Start a match
+
+Select **Play vs Bots**, then choose the mode, map, difficulty and loadout. The six previews show in-game views of Nexus Grid, Crossfire, Pillars, Whiteout, Foundry and Dunes. Recruit, Operative and Veteran change bot reactions, movement and aim.
+
+| Mode | Win condition |
+| --- | --- |
+| Team Deathmatch | Score 15 eliminations across your squad. Players return after three seconds. |
+| Elimination | Win five rounds. Each participant has one life per round. After 45 seconds, survivors and then combined health break ties. |
+| Control Point | Reach 60 points by keeping a numerical advantage inside the central ring. A tie stops scoring. |
+| Hardpoint | Reach 60 points in the active ring. Its location changes every 20 seconds. |
+| Arsenal | Reach eight personal eliminations before the leading enemy bot. Each elimination advances your equipment automatically. |
+
+When the match clock expires, the higher score wins. Equal scores give a draw. Control Point and Hardpoint last up to 150 seconds, other modes up to 180 seconds. The minimap shows cover, pickups, active zones, your team and visible opponents. A scan reveals hidden bots for five seconds.
+
+Completed matches award XP and gold. Daily missions grant an additional 300 XP for ten bot eliminations, 200 XP for three matches and 400 XP for two wins. Each bonus is automatic, once per UTC day. Open **Daily Missions** to see all three counters. Career statistics and reward history appear in your profile.
+
+## Controls
+
+- **WASD** moves, **Shift** sprints, **Space** jumps, **Ctrl** or **C** crouches. Crouch while sprinting to slide.
+- **G** calls both allied bots to your current position for eight seconds. The order becomes available again after twelve seconds.
+- **F** heals up to 35 HP in a match. Hold it for three seconds for a full heal. The quick heal has a nine-second cooldown and the full heal has a fifteen-second cooldown. Green pickups restore health and yellow pickups refill your current slot.
+- **Left mouse** fires or deploys, **right mouse** aims, **R** reloads and **I** inspects. Use **1–4** or the wheel to switch slots.
+- **Tab** shows the scoreboard. **Escape** pauses the game, including the bots and timers. If mouse capture is unavailable, drag with the right mouse button or use the arrow keys to turn.
+- **Explore Hub** opens the Nexus. Press **E** at a terminal, the portal or the range gate.
+- **Practice Range** has five lanes and stationary targets. **Q** opens the armory with 41 weapons, cosmetic previews and a 60-second drill. Testing cosmetics leaves ownership unchanged.
+- **Touch** controls appear on devices with a primary touchscreen. Use the left stick to move, push past the rim to sprint and swipe the right side to look. The flag calls your allies. Tap the cross to heal or hold it for a full heal. Landscape orientation leaves the most room.
+
+**Settings** is available from the main menu and during pause. Choose graphics quality, optional adaptive resolution, field of view, look sensitivity and volume. Adaptive resolution scales the rendered 3D scene independently of text and controls.
 
 ## Connected systems
 
-- All named base skins, six cross-weapon collections, six exclusive collections, THE LAST ARTIFACT, and a retired preview-only cosmetic. The archive contains 471 unique entries.
+- All named base skins, six cross-weapon collections, six exclusive collections, THE LAST ARTIFACT, and a retired preview-only cosmetic. The archive contains 482 unique entries.
 - Procedural weapon families with individual configurations, seeded textures, geometry attachments, animated cores, floating fragments and color-shifting Prismatic materials. The same model builder drives gameplay, previews and display pedestals. Cosmetics never affect combat configurations.
 - Different weapon stats, magazines, automatic fire, burst fire, recoil, spread, shotgun pellets, melee reach, headshots, reload/equip/inspection animations, tracers and synthesized audio.
 - Utility deployments include holographic decoys, gravity lift, collidable temporary walls, teleport beacons, scanning, healing drones, area shocks, time fields that delay dummy respawns, echo pulses, magnetic fields and barriers. Dummies remain passive.
@@ -37,7 +61,11 @@ Open **http://localhost:8000** in a desktop browser with WebGL. On Windows Power
 
 ## Architecture
 
-`js/data.js` is the cosmetic catalog; `weaponData.js` contains combat stats. `models.js`, `environment.js`, `game.js`, `audio.js` and `previews.js` handle graphics and play. `botAI.js` provides A* navigation, cover choices, line-of-sight tests, reaction delays, burst timing and visual/sound memory. `arena.js` handles bot squads, shooting, friendly-fire protection, spawn shields, respawns, utility fields and match rules. Bots flank, investigate last seen/heard positions and retreat to reload. `saveSystem.js`, `economy.js` and `trading.js` hold independently testable progression rules. `main.js` connects those systems to the interface. Static environment geometry is instanced by material; previews share reusable renderers.
+- `js/arenaMaps.js` supplies a single layout for each map's geometry, movement and bot navigation. `arenaStage.js` creates the sky, city, lights, materials and surfaces. `arenaActors.js` builds bot armor, nameplates, pickup symbols and the capture zone.
+- `botAI.js` handles A* navigation, memory and role behavior. `arena.js` runs the match rules, squads, rally orders, respawns and interactions. `arenaHUD.js` displays the map, timers, health, objectives and scoreboard.
+- `game.js` handles movement, camera, input, the simulation clock and graphics quality. `touch.js` routes touch gestures through the same actions. `environment.js`, `nexusGate.js` and `nexusMaterials.js` build the hub and practice range. Inactive rooms stay hidden and static surfaces use instanced geometry.
+- `data.js`, `weaponData.js`, `models.js` and `previews.js` define the catalog, stats and model previews. `missions.js`, `saveSystem.js`, `economy.js` and `trading.js` manage progression. `main.js` connects these systems to the interface.
+- `scripts/build-offline.js` generates the portable HTML. The menu artwork and original ImageGen prompt are in [assets/menu](assets/menu/PROMPT.md). Local font packages include their own licenses.
 
 ## Verify
 
@@ -47,11 +75,7 @@ npx playwright install chromium
 npm run test:browser
 ```
 
-Node tests cover catalog integrity, odds and boundaries, purchases, duplicates, pass rewards, save repair/migration, shop rotation, milestones and trade protection. Chromium tests exercise purchase/equip/case/profile/trade/save flows, actual WebGL rendering, shooting/damage/ammo/reload, movement, all weapon selections and firing, collision, skin-stat separation, pause behavior and compact layouts. Arena checks simulate actual bot combat, test player ray hits and cover, death/respawn, ammunition across weapon changes, utility interactions and exactly-once match rewards. Screenshots are written to `artifacts/`.
-
-## Scope
-
-RIFT is intentionally a single-player browser game: the player is human, arena teammates and opponents are AI bots, and the trader is fictional. Bot AI runs locally without a model API or network connection. The art is procedural and sound is synthesized. The local HTTP server only serves files; there is no online game server, matchmaking, real commerce or account authentication. Local saves can be edited by the player. The supplied brief contained no reference-image attachments, so the hub uses an original design rather than a reference reconstruction. Per-item rarities were not specified for the five named base skins of each weapon; those use ascending Common-to-Legendary tiers.
+Node tests verify navigation on all six maps, bot choices, mission rewards, progression, saves and trades. Browser tests cover WebGL rendering, mouse and touch controls, practice, a full match, pause and resume, map selection and the offline build. A seeded simulation runs all 30 map and mode combinations through the same game update loop and checks each match ends exactly once. Playwright writes screenshots to `artifacts/`.
 
 ## Generated sprite VFX
 

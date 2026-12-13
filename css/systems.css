@@ -455,11 +455,18 @@ select option {
 .boot-error {
   position: fixed;
   z-index: 99;
-  inset: 20%;
+  inset: 0;
+  width: min(90vw, 520px);
+  max-height: 90dvh;
+  height: fit-content;
+  margin: auto;
+  overflow: auto;
+  overflow-wrap: anywhere;
   background: #111b2c;
   border: 1px solid #ff738d;
-  padding: 40px;
+  padding: clamp(16px, 5vw, 40px);
 }
+.boot-error p { margin: 16px 0; line-height: 1.4 }
 .page-heading .eyebrow {
   line-height: 1.7;
 }

@@ -323,7 +323,7 @@ export class BotArena {
     });
     this.active = true;
     this.finished = false;
-    this.playerKills = 0;
+    this.playerKills = this.playerDamage = 0;
     this.deaths = 0;
     this.killFeed = [];
     this.fields = [];
@@ -479,6 +479,7 @@ export class BotArena {
         : 0,
       roundWinner: this.roundWinner,
       kills: this.playerKills,
+      damage: this.playerDamage,
       deaths: this.deaths,
       feed: this.killFeed.slice(-4),
       bots: this.bots.map((b) => ({
@@ -516,6 +517,7 @@ export class BotArena {
     if (actor === this.player && this.time < this.playerInvulnerable)
       return false;
     if (actor !== this.player && this.time < actor.protectedUntil) return false;
+    if (attacker === this.player && !actor.decoy) this.playerDamage += Math.min(actor.hp, damage);
     actor.hp = Math.max(0, actor.hp - damage);
     if (actor.decoy) {
       if (!actor.hp) {

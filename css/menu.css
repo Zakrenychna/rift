@@ -1,4 +1,5 @@
 :root {
+  --key-art: url("../assets/menu/afterlight.webp");
   --ember: #ff5927;
   --bar: clamp(64px, 8.6vh, 86px);
   --footer: clamp(52px, 7.8vh, 76px);
@@ -68,7 +69,7 @@ body:not(.in-session) #world { visibility: hidden }
 .portrait {
   height: 42px;
   width: 42px;
-  background: url(../assets/menu/afterlight.webp) 70% 12% / 300% auto;
+  background: var(--key-art) 70% 12% / 300% auto;
   border: 1px solid #ffffff47;
 }
 .avatar:hover .portrait { border-color: var(--ember) }
@@ -87,7 +88,7 @@ body:not(.in-session) #world { visibility: hidden }
   background:
     linear-gradient(0deg, #090a0edb 0%, transparent 35%),
     linear-gradient(90deg, #090a0eb8 0%, #090a0e54 30%, transparent 55%),
-    #181a1d url("../assets/menu/afterlight.webp") center 15% / cover no-repeat;
+    #181a1d var(--key-art) center 15% / cover no-repeat;
   animation: none;
 }
 #embers { position: absolute; inset: 0; pointer-events: none }
@@ -306,7 +307,7 @@ body:not(.in-session) #world { visibility: hidden }
   .home-page {
     background-position: center, center, 67% top;
     background-size: auto, auto, auto 73%;
-    background-image: linear-gradient(0deg, #101113 0% 29%, transparent 67%), linear-gradient(90deg, #0c0d1077, transparent 65%), url(../assets/menu/afterlight.webp);
+    background-image: linear-gradient(0deg, #101113 0% 29%, transparent 67%), linear-gradient(90deg, #0c0d1077, transparent 65%), var(--key-art);
   }
   .launch { width: min(69vw, 35vh); top: auto; bottom: calc(var(--footer) + 135px); transform: none }
   .launch h1 span { font-size: min(3.7vw, 2vh) }
@@ -393,3 +394,20 @@ body:not(.in-session) #world { visibility: hidden }
   .map-preview { min-height: 72px }
   #mode-rules { font-size: 15px }
 }
+.settings-group { margin: 20px 0 10px }
+.setting-control {
+  border-bottom: 1px solid #ffffff18;
+  min-height: 54px;
+  display: grid;
+  grid-template-columns: 40% 1fr 48px;
+  align-items: center;
+  font-size: 18px;
+  font-weight: 500;
+  gap: 8px;
+}
+.setting-control select { grid-column: 2 / -1 }
+.setting-control input[type="range"] { min-width: 0; width: 100% }
+.setting-control input[type="checkbox"] { width: 19px; height: 19px; grid-column: 3; justify-self: end }
+.setting-control output { text-align: right; font: 13px var(--mono); color: #ffd7c5 }
+.save-options { border-top: 1px solid #ffffff22; margin-top: 20px; padding-top: 18px }
+.save-options summary { font-weight: 500; font-size: 17px; color: #c7c9cf; cursor: pointer }

@@ -26,7 +26,7 @@ export const freshSave = () => ({
   tradeHistory: [],
   milestones: [],
   shopEpoch: Math.floor(Date.now() / 86400000),
-  settings: { quality: "high", volume: 0.35, sensitivity: 1 },
+  settings: { quality: "high", volume: 0.35, sensitivity: 1, fov: 72, adaptive: true },
   favorites: { weapon: "Plasma AR", skin: "" },
   loadout: {
     primary: "Plasma AR",
@@ -103,6 +103,9 @@ export function validateSave(input) {
       : [];
   if (["low", "medium", "high", "ultra"].includes(input.settings?.quality))
     d.settings.quality = input.settings.quality;
+  if (Number.isFinite(input.settings?.fov))
+    d.settings.fov = Math.max(60, Math.min(95, Math.round(input.settings.fov)));
+  d.settings.adaptive = input.settings?.adaptive !== false;
   for (const k of ["volume", "sensitivity"]) {
     const n = input.settings?.[k];
     if (Number.isFinite(n))

@@ -8,7 +8,8 @@
     "start": "node server.js",
     "test": "node --test tests/systems.test.js tests/bots.test.js",
     "test:browser": "playwright test",
-    "assets:sprites": "node scripts/build-sprites.js"
+    "assets:sprites": "node scripts/build-sprites.js",
+    "build": "node scripts/build-offline.js"
   },
   "repository": {
     "type": "git",
@@ -29,6 +30,7 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.65.2",
+    "esbuild": "^0.28.2",
     "sharp": "^0.35.6"
   }
 }

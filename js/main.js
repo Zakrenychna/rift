@@ -1,3 +1,4 @@
+import { assetUrl } from "./assets.js";
 import { drawArenaHUD } from "./arenaHUD.js";
 import { setupTouch } from "./touch.js";
 import { completeMatch, objectives, dailyProgress, today } from "./missions.js";
@@ -736,7 +737,7 @@ function arenaSetup() {
     </div></div>`);
   const maps = $("#arena-map"), mode = $("#arena-mode");
   maps.onchange = () => {
-    $("#map-thumb").src = "assets/maps/" + maps.value + ".webp";
+    $("#map-thumb").src = assetUrl("maps/" + maps.value + ".webp");
     $("#map-thumb").alt = mapNames[maps.value] + " arena";
   };
   for (const [selector, step] of [[".prev-map", -1], [".next-map", 1]]) {
@@ -811,7 +812,7 @@ function matchFinished(result) {
       <span class="cyan-team">${individual ? "YOU" : "CYAN"} ${result.score[0]}</span>
       <span class="ember-team">${result.score[1]} ${individual ? result.arsenalLeader : "EMBER"}</span>
     </div>
-    <p>${result.kills} eliminations &nbsp; / &nbsp; ${result.deaths} deaths &nbsp; / &nbsp; ${Math.round(game.session.damage)} damage</p>
+    <p>${result.kills} eliminations &nbsp; / &nbsp; ${result.deaths} deaths &nbsp; / &nbsp; ${Math.round(result.damage)} damage</p>
     <div class="earned">+${xp + bonus} XP &nbsp; · &nbsp; +${coins} GOLD</div>
     ${completed.map((g) => `<p>✓ ${g.label} &nbsp; · &nbsp; +${g.xp} XP included</p>`).join("")}
     <div class="result-actions"><button id="rematch-bots" class="button primary">PLAY AGAIN</button>
@@ -913,6 +914,7 @@ function controls() {
   }
   const pairs = [
     ["W A S D", "Move"], ["Shift", "Sprint"], ["Space", "Jump"],
+    ["Look", game.dragLook ? "Drag with the right mouse button or use arrow keys" : "Move the mouse"],
     ["C / Ctrl", "Crouch"], ["Shift + Ctrl", "Slide while sprinting"],
     ["Mouse 1 / 2", "Fire or deploy / aim"], ["R", "Reload"], ["I", "Inspect"],
     ["1–4 / Wheel", "Change slot"], ["F", "Tap to heal 35 HP, hold 3s for full health"],
@@ -923,15 +925,45 @@ function controls() {
     <div class="keys-list">${pairs.map(([key, action]) => `<kbd>${key}</kbd><span>${action}</span>`).join("")}</div>`);
 }
 function settings(paused = false) {
-  modal(
-    `<p class="eyebrow">RIFT // SYSTEM CONFIGURATION</p><h3>MAKE IT YOURS.</h3><label class="settings-label">GRAPHICS <select id="quality">${["low", "medium", "high", "ultra"].map((q) => `<option ${state.settings.quality === q ? "selected" : ""}>${q}</option>`).join("")}</select></label><label class="settings-label">VOLUME <input id="volume" type="range" min="0" max="1" step=".05" value="${state.settings.volume}"></label><label class="settings-label">MOUSE SENSITIVITY <input id="sensitivity" type="range" min=".2" max="3" step=".1" value="${state.settings.sensitivity}"></label><p>WASD move · Shift sprint · Space jump · Ctrl crouch / slide · Q armory · R reload · I inspect · E interact · 1–4 slots · mouse wheel switch · ESC pause</p><div class="modal-actions"><button id="save-settings" class="button primary">SAVE SETTINGS</button><button id="export-save" class="button ghost">EXPORT SAVE</button><button id="import-save" class="button ghost">IMPORT SAVE</button><button id="test-currency" class="button ghost">ADD TEST CURRENCY</button></div><input id="save-file" class="hidden" type="file" accept="application/json"><p><small>Development build · All currency is fictional. Real-money payments are disabled. Test balance grants are recorded.</small></p>`,
-  );
-  if (paused) {
-    for (const button of [$("#import-save"), $("#test-currency")]) button.hidden = true;
+  const { quality, sensitivity, volume, fov, adaptive } = state.settings;
+  const slider = (key, title, value, min, max, step) =>
+    `<label class="setting-control">${title}
+      <input id="${key}" type="range" min="${min}" max="${max}" step="${step}" value="${value}">
+      <output for="${key}"></output>
+    </label>`;
+  modal(`<p class="eyebrow">RIFT / SYSTEM</p><h3>SETTINGS</h3>
+    <div class="settings-group">
+      <label class="setting-control">Graphics
+        <select id="quality">${options({low:"Low", medium:"Medium", high:"High", ultra:"Ultra"}, quality)}</select>
+      </label>
+      <label class="setting-control">Adaptive resolution <input id="adaptive" type="checkbox" ${adaptive ? "checked" : ""}></label>
+      ${slider("fov", "Field of view", fov, 60, 95, 1)}
+      ${slider("sensitivity", game.touch ? "Look sensitivity" : "Mouse sensitivity", sensitivity, .2, 3, .1)}
+      ${slider("volume", "Volume", volume, 0, 1, .05)}
+    </div>
+    <button id="save-settings" class="button primary">SAVE SETTINGS</button>
+    <details class="save-options" ${paused ? "hidden" : ""}>
+      <summary>Local save &amp; test currency</summary>
+      <p>Your progress is saved in this browser. Importing replaces your current save.</p>
+      <div class="modal-actions"><button id="export-save" class="button ghost">EXPORT SAVE</button>
+      <button id="import-save" class="button ghost">IMPORT SAVE</button>
+      <button id="test-currency" class="button ghost">ADD TEST CURRENCY</button></div>
+      <input id="save-file" class="hidden" type="file" accept="application/json">
+      <p><small>All currency is fictional. Test grants appear in your history.</small></p>
+    </details>`);
+  for (const input of $$('.setting-control input[type="range"]')) {
+    input.oninput = () => {
+      const n = Number(input.value);
+      input.nextElementSibling.value = input.id === "volume" ? Math.round(n * 100) + "%"
+        : input.id === "fov" ? n + "°" : n.toFixed(1) + "×";
+    };
+    input.oninput();
   }
   $("#save-settings").onclick = () => {
     state.settings = {
       quality: $("#quality").value,
+      fov: Number($("#fov").value),
+      adaptive: $("#adaptive").checked,
       volume: +$("#volume").value,
       sensitivity: +$("#sensitivity").value,
     };
@@ -1148,8 +1180,10 @@ function wire() {
     }
     if (e.code === "Escape") {
       if (!$("#modal").classList.contains("hidden")) closeModal();
-      else if (!$("#weapon-picker").classList.contains("hidden"))
-        $("#weapon-picker").classList.add("hidden");
+      else if (!$("#weapon-picker").classList.contains("hidden")) {
+        e.stopPropagation();
+        closePicker();
+      }
       return;
     }
     if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || !session) return;
@@ -1318,6 +1352,10 @@ try {
   }, 250);
 } catch (e) {
   console.error(e);
-  document.body.innerHTML = `<div class="boot-error"><h2>RIFT COULD NOT START</h2><p>${esc(e.message)}</p><p>Run npm install, then npm start. Use a desktop browser with WebGL enabled.</p></div>`;
+  document.body.innerHTML = `<div class="boot-error" role="alert">
+    <h2>RIFT COULD NOT START</h2><p>${esc(e.message)}</p>
+    <p>Open RIFT in a browser with WebGL and hardware acceleration enabled. Close other 3D apps, then try again.</p>
+    <button type="button" class="button primary">RETRY</button></div>`;
+  $(".boot-error button").onclick = () => location.reload();
 }
 export { game };

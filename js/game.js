@@ -47,6 +47,7 @@ export class RiftWorld {
     this.targets = [];
     this.effects = [];
     this.spriteFX = new SpriteFX(this.scene, this.camera);
+    this.fov = 72;
     this.health = 100;
     this.matchAmmo = {};
     this.sound = new Sound();
@@ -144,7 +145,11 @@ export class RiftWorld {
         this.velocityY = 6.8;
         this.onGround = false;
       }
-      if (["ControlLeft", "KeyC"].includes(e.code) && !e.repeat && this.keys.ShiftLeft && this.onGround && this.elapsed >= this.slideEnd + 0.45) {
+      if (
+        ["ControlLeft", "ControlRight", "KeyC"].includes(e.code) &&
+        !e.repeat && (this.keys.ShiftLeft || this.keys.ShiftRight) && this.onGround &&
+        (this.slideEnd === 0 || this.elapsed >= this.slideEnd + 0.45)
+      ) {
         this.slideEnd = this.elapsed + 0.75;
         this.velocity.set(
           -Math.sin(this.yaw) * 14,
@@ -246,7 +251,7 @@ export class RiftWorld {
     this.aiming = this.held = false;
     this.height = 1.7;
     this.onGround = true;
-    this.camera.fov = 72;
+    this.camera.fov = this.fov;
     this.camera.updateProjectionMatrix();
     this.lastShot = -Infinity;
     this.nearest = null;
@@ -313,6 +318,9 @@ export class RiftWorld {
       disposeModel(this.gun);
     }
     this.gun = buildWeapon(this.weapon, skin);
+    // Keep the foreground readable in the shadowed half of each arena.
+    for (const material of this.gun.userData.materials)
+      material.metalness = Math.min(.4, material.metalness);
     this.gun.position.set(0.3, -0.3, -0.55);
     this.gun.scale.setScalar(0.58);
     this.camera.add(this.gun);
@@ -416,6 +424,10 @@ export class RiftWorld {
   applySettings(settings) {
     this.spriteFX.setQuality(settings.quality);
     this.sensitivity = settings.sensitivity;
+    this.fov = settings.fov ?? 72;
+    this.adaptive = settings.adaptive ?? true;
+    this.camera.fov = this.fov;
+    this.camera.updateProjectionMatrix();
     this.sound.volume = settings.volume;
     const q = {
       low: [0.75, false],
@@ -659,19 +671,22 @@ export class RiftWorld {
     }
     if (model === "scanner") {
       this.scanUntil = this.elapsed + 5;
-      const scanned = this.combatTargets();
-      for (const target of scanned)
-        for (const child of target.children)
-          if (child.material?.emissive) {
-            const material = child.material;
-            const original = material.emissive.getHex();
-            material.emissive.set("#62ffe2");
-            this.effects.push({
-              mesh: null,
-              end: this.elapsed + 5,
-              restore: () => material.emissive.setHex(original),
-            });
-          }
+      // Multiple parts share armor materials. Extend an existing scan once
+      // per material so the second restoration cannot reapply the highlight.
+      const materials = new Set(this.combatTargets().flatMap(
+        (target) => target.children.map((c) => c.material).filter((m) => m?.emissive),
+      ));
+      for (const material of materials) {
+        const scan = this.effects.find((e) => e.scan === material);
+        if (scan) { scan.end = this.scanUntil; continue; }
+        const original = material.emissive.getHex();
+        material.emissive.set("#62ffe2");
+        this.effects.push({
+          scan: material,
+          end: this.scanUntil,
+          restore: () => material.emissive.setHex(original),
+        });
+      }
     }
     if (
       ["echo", "mine", "gravity", "magnet"].includes(model) &&
@@ -766,12 +781,13 @@ export class RiftWorld {
           this.keys.KeyA ||
           this.keys.KeyD
         ),
-        crouch = this.keys.ControlLeft || this.keys.KeyC,
+        crouch = this.keys.ControlLeft || this.keys.ControlRight || this.keys.KeyC,
+        sprint = this.keys.ShiftLeft || this.keys.ShiftRight,
         slowed = this.inArena && this.arena.fields.some(
           (field) => field.type === "time" && field.team === 1 && Math.hypot(this.position.x - field.point.x, this.position.z - field.point.z) < 6,
         ),
         sliding = t < this.slideEnd,
-        speed = (sliding ? 13 : crouch ? 2.8 : this.keys.ShiftLeft ? 9 : 5.5) * (slowed ? 0.4 : 1);
+        speed = (sliding ? 13 : crouch ? 2.8 : sprint ? 9 : 5.5) * (slowed ? 0.4 : 1);
       const input = new THREE.Vector3(
         (this.keys.KeyD ? 1 : 0) - (this.keys.KeyA ? 1 : 0),
         0,
@@ -812,7 +828,7 @@ export class RiftWorld {
       this.camera.rotation.set(this.pitch, this.yaw, sliding ? -0.045 : 0);
       this.camera.fov = THREE.MathUtils.damp(
         this.camera.fov,
-        this.aiming ? 48 : this.keys.ShiftLeft && moving ? 80 : 72,
+        this.aiming ? this.fov * 2 / 3 : this.fov + (sprint && moving ? 8 : 0),
         6,
         dt,
       );
@@ -942,7 +958,7 @@ export class RiftWorld {
     // simulation time, including cooldowns, reloads and practice effects.
     let delta = Math.min(this.clock.getDelta(), 0.15);
     if (!this.exploring || !this.locked || document.hidden) return;
-    this.adjustResolution(delta);
+    if (this.adaptive) this.adjustResolution(delta);
     while (delta > 0) {
       const step = Math.min(delta, 1 / 30);
       this.elapsed += step;

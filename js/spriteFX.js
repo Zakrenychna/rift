@@ -1,3 +1,4 @@
+import { assetUrl } from "./assets.js";
 import { THREE } from "./models.js";
 
 const CAPACITY = 512;
@@ -136,10 +137,7 @@ export class SpriteFX {
     const generation = ++this.generation;
     this.ready = false;
     this.loadError = null;
-    const url = new URL(
-      `../assets/sprites/rift-fx-${config.resolution}-v1.webp`,
-      import.meta.url,
-    ).href;
+    const url = assetUrl(`sprites/rift-fx-${config.resolution}-v1.webp`);
     new THREE.TextureLoader().load(
       url,
       (texture) => {
