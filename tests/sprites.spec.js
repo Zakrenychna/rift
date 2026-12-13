@@ -117,8 +117,7 @@ test("game shooting uses atlas sprites, settings change budgets and textures and
   });
   await page.locator("#enter-range").click();
   await expect(page.locator("body")).toHaveClass(/pointer-locked/);
-  await page.mouse.down();
-  await page.mouse.up();
+  await page.mouse.click(720, 450);
   await expect(page.locator("#ammo-count")).toHaveText("29");
   const shot = await page.evaluate(async () => {
     const { game } = await import("/js/main.js");

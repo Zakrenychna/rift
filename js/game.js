@@ -175,8 +175,7 @@ export class RiftWorld {
       }
       if (e.button !== 0) return;
       if (this.locked && (this.inRange || this.inArena)) {
-        this.held = true;
-        this.shoot();
+        this.pressFire();
       }
     });
     window.addEventListener("mouseup", (e) => {
@@ -274,6 +273,7 @@ export class RiftWorld {
     this.velocity.set(0, 0, 0);
     this.velocityY = 0;
     this.gun.visible = value;
+    if (value) this.rooms.range.updateMatrixWorld(true);
     this.reloadEnd = 0;
     this.ammo = this.cfg.magazine;
     this.events.ammo?.(this.ammo, false);
@@ -423,9 +423,18 @@ export class RiftWorld {
       high: [1.5, true],
       ultra: [2, true],
     }[settings.quality] || [1.5, true];
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, q[0]));
+    this.maxScale = Math.min(devicePixelRatio, q[0]);
+    this.frameSeconds = this.frames = 0;
+    this.renderer.setPixelRatio(this.maxScale);
     this.renderer.shadowMap.enabled = q[1];
     this.renderer.setSize(innerWidth, innerHeight);
+  }
+  pressFire() {
+    this.held = true;
+    // Input arrives between frames. Do not count the preceding slow frame
+    // as time spent holding the new press.
+    this.newPress = true;
+    this.shoot();
   }
   shoot() {
     const cfg = this.cfg;
@@ -474,6 +483,12 @@ export class RiftWorld {
       );
     }
     let hitAny = false;
+    const targetMeshes = this.combatTargets()
+      .filter((t) => t.userData.active)
+      .flatMap((t) => {
+        t.updateWorldMatrix(true, true);
+        return t.children.filter((child) => child.isMesh);
+      });
     for (let i = 0; i < cfg.pellets; i++) {
       const ray = new THREE.Raycaster();
       const spread = this.keys.ShiftLeft
@@ -489,10 +504,7 @@ export class RiftWorld {
         this.camera,
       );
       ray.far = cfg.range;
-      const targetMeshes = this.combatTargets()
-        .filter((t) => t.userData.active)
-        .flatMap((t) => t.children.filter((child) => child.isMesh));
-      const hits = ray.intersectObjects(targetMeshes, false);
+      const hits = ray.intersectObjects(targetMeshes, false).filter((h) => h.object.parent.userData.active);
       let end = this.camera.position
         .clone()
         .addScaledVector(ray.ray.direction, cfg.range);
@@ -805,7 +817,7 @@ export class RiftWorld {
         dt,
       );
       this.camera.updateProjectionMatrix();
-      if (this.held && this.cfg.automatic) this.shoot();
+      if (this.held && !this.newPress && this.cfg.automatic) this.shoot();
     } else if (this.inArena && this.arena.player.active) {
       this.camera.position.copy(this.position);
       this.camera.rotation.set(this.pitch, this.yaw, 0);
@@ -912,12 +924,25 @@ export class RiftWorld {
     }
     this.spriteFX.update(dt);
   }
+  adjustResolution(dt) {
+    // Change only scene resolution. Keep HUD text and pointer motion native.
+    this.frames++;
+    this.frameSeconds += dt;
+    if (this.frameSeconds < 1.25 || this.frames < 8) return;
+    const fps = this.frames / this.frameSeconds;
+    const scale = this.renderer.getPixelRatio();
+    const next = fps < 32 ? Math.max(Math.min(.65, this.maxScale), scale - .15)
+      : fps > 55 ? Math.min(this.maxScale, scale + .075) : scale;
+    if (next !== scale) this.renderer.setPixelRatio(next);
+    this.frameSeconds = this.frames = 0;
+  }
   animate() {
     requestAnimationFrame(() => this.animate());
     // Menus use their own art. A paused scene retains its last frame and
     // simulation time, including cooldowns, reloads and practice effects.
     let delta = Math.min(this.clock.getDelta(), 0.15);
     if (!this.exploring || !this.locked || document.hidden) return;
+    this.adjustResolution(delta);
     while (delta > 0) {
       const step = Math.min(delta, 1 / 30);
       this.elapsed += step;
@@ -925,6 +950,7 @@ export class RiftWorld {
       delta -= step;
       if (!this.locked) break;
     }
+    this.newPress = false;
     this.renderer.render(this.scene, this.camera);
   }
 }

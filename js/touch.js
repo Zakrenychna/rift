@@ -109,8 +109,7 @@ export function setupTouch(game) {
         stick.style.top = (finger.y - rect.height / 2) + "px";
       }
     } else if (action === "fire" && game.canAct()) {
-      game.held = true;
-      game.shoot();
+      game.pressFire();
     } else if (action === "aim" && game.canAct()) {
       game.aiming = !game.aiming;
       aim.setAttribute("aria-pressed", String(game.aiming));

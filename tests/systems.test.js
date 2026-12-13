@@ -146,3 +146,21 @@ test("milestone grants are idempotent", () => {
   assert.deepEqual(milestones(s), ["BREACH INITIATE"]);
   assert.deepEqual(milestones(s), []);
 });
+
+test("daily challenges pay once per goal, survive save repair and reset on the UTC day", async () => {
+  const { completeMatch, dailyProgress, today } = await import("../js/missions.js");
+  const save = freshSave();
+  const day = today();
+  const match = { kills: 5, won: true };
+  assert.deepEqual(completeMatch(save, match, day), []);
+  const second = validateSave(save);
+  assert.deepEqual(completeMatch(second, match, day).map((g) => g.key), ["kills", "wins"]);
+  assert.equal(second.xp, 700);
+  assert.deepEqual(completeMatch(second, match, day).map((g) => g.key), ["matches"]);
+  assert.equal(second.xp, 900);
+  assert.deepEqual(completeMatch(second, match, day), []);
+  assert.equal(second.xp, 900);
+  assert.deepEqual(dailyProgress(second.daily, day+1), { day: day+1, kills: 0, wins: 0, matches: 0 });
+  const corrupt = { day, matches: -2, kills: 17, wins: "bad" };
+  assert.deepEqual(dailyProgress(corrupt, day), { day, matches: 0, kills: 10, wins: 0 });
+});

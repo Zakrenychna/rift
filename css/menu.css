@@ -7,6 +7,7 @@
 [hidden] { display: none !important }
 button, input, select { accent-color: var(--ember) }
 body:not(.in-session) #world { visibility: hidden }
+.in-session .grain { display: none }
 .topbar, .menu-tools {
   position: fixed;
   left: 0;
