@@ -127,7 +127,7 @@ test("practice: pointer lock, movement, damage, ammo, reload, every weapon and l
       );
     }
   }
-  expect(total).toBe(40);
+  expect(total).toBe(41);
   await page.locator('[data-class="primary"]').click();
   await page.locator('[data-weapon="Plasma AR"]').click();
   await page

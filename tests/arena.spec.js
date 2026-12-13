@@ -1,3 +1,4 @@
+import { releaseControls } from "./session.js";
 import { test, expect } from "@playwright/test";
 
 test("local 3v3 bots navigate, fight, pause, respawn and save one match reward", async ({
@@ -50,7 +51,7 @@ test("local 3v3 bots navigate, fight, pause, respawn and save one match reward",
   expect(action.practice).toEqual(initial.practice);
   expect(action.ammo.some((n) => n < 30) || action.feed > 0).toBe(true);
   expect(action.score[0] + action.score[1]).toBeGreaterThan(0);
-  await page.evaluate(() => document.exitPointerLock());
+  await releaseControls(page);
   await expect(page.locator("#session-pause")).toBeVisible();
   const paused = await page.evaluate(async () => {
     const { game } = await import("/js/main.js");

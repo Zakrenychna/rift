@@ -1,3 +1,4 @@
+import { drawArenaHUD } from "./arenaHUD.js";
 import { setupTouch } from "./touch.js";
 import { completeMatch, objectives, dailyProgress, today } from "./missions.js";
 import {
@@ -140,10 +141,6 @@ function header() {
     `${(state.owned.length / skins.length) * 100}%`;
 }
 function addUI() {
-  $("#game-hud").insertAdjacentHTML(
-    "beforeend",
-    '<div id="arena-hud" class="hidden"><div id="arena-score"></div><div id="arena-health"></div><div id="arena-feed"></div><div id="arena-death" class="hidden"></div><div id="arena-board" class="hidden"></div></div><div id="damage-vignette"></div>',
-  );
   $(".collection-aside").insertAdjacentHTML(
     "beforeend",
     '<label class="select-wrap"><span>UNLOCK SOURCE</span><select id="source-filter"><option value="all">All sources</option><option value="case">Case reward pool</option><option value="pass">Battle Pass exclusives</option><option value="retired">Retired</option></select></label>',
@@ -620,8 +617,9 @@ function endSession() {
 function updateWeaponHUD() {
   const w = game.cfg;
   $("#weapon-name-hud").textContent = w.name.toUpperCase();
-  $("#weapon-class-label").textContent =
-    `${w.type.toUpperCase()} // ${w.damage} DMG // ${w.rpm} RPM`;
+  $(".weapon-icon").textContent = Object.keys(weapons).indexOf(w.type) + 1;
+  $("#weapon-class-label").textContent = w.type.toUpperCase();
+  $(".ammo i").textContent = w.type === "melee" ? "" : "/ " + w.magazine;
   $("#ammo-count").textContent =
     w.type === "melee" ? "∞" : String(game.ammo).padStart(2, "0");
 }
@@ -784,31 +782,8 @@ function startBotMatch() {
   game.lock();
 }
 function renderArenaHUD() {
-  if (!game.inArena) return;
-  const s = game.arena.snapshot(),
-    time = Math.ceil(s.remaining),
-    minutes = Math.floor(time / 60),
-    seconds = String(time % 60).padStart(2, "0");
-  $("#arena-score").innerHTML =
-    `<span class="cyan-team">${s.mode === "arsenal" ? "YOU" : "CYAN"} <b>${s.mode === "arsenal" ? s.arsenalKills : s.score[0]}</b></span><span><small>${s.mode === "control" ? "HOLD THE CENTER · TO 60" : s.mode === "hardpoint" ? `HARDPOINT ${s.objectiveIndex + 1} · TO 60` : s.mode === "elimination" ? "ROUNDS · FIRST TO " + s.target : s.mode === "arsenal" ? "ARSENAL · FIRST TO 8" : "FIRST TO " + s.target}</small>${minutes}:${seconds}</span><span class="ember-team"><b>${s.score[1]}</b> EMBER</span>`;
-  $("#arena-health").innerHTML =
-    `<small>VITALS // ${s.kills} K / ${s.deaths} D</small><b>${Math.ceil(s.health)} <i>HP</i></b><div class="progress"><i style="width:${s.health}%"></i></div>`;
-  $("#arena-feed").innerHTML = s.feed
-    .map(
-      (f) =>
-        `<p class="${f.team ? "ember-team" : "cyan-team"}">${esc(f.killer)} <span>›</span> ${esc(f.victim)}</p>`,
-    )
-    .join("");
-  const dead = s.dead || s.warmup > 0;
-  $("#arena-death").classList.toggle("hidden", !dead);
-  $("#arena-death").innerHTML =
-    s.warmup > 0
-      ? `<small>YOUR SQUAD IS READY</small><b>${Math.ceil(s.warmup)}</b><p>CYAN vs EMBER // LOCAL BOT MATCH</p>`
-      : s.mode === "elimination"
-        ? `<small>SQUAD ELIMINATED</small><b>${s.roundReset > 0 ? Math.ceil(s.roundReset) : "—"}</b><p>${s.roundReset > 0 ? "NEXT ROUND STARTING" : "WAITING FOR THE ROUND TO END"}</p>`
-        : `<small>ELIMINATED</small><b>${Math.ceil(s.respawn)}</b><p>RESPAWNING // YOUR SQUAD IS STILL FIGHTING</p>`;
-  $("#arena-board").innerHTML =
-    `<p class="eyebrow">LOCAL MATCH // ONE HUMAN + FIVE BOTS</p><h3>SQUAD STATUS</h3><div class="scoreboard-row"><b class="cyan-team">YOU / HUMAN</b><span>${s.kills} K / ${s.deaths} D</span><small>${s.health} HP</small></div>${s.bots.map((b) => `<div class="scoreboard-row"><b class="${b.team ? "ember-team" : "cyan-team"}">${esc(b.name)} / BOT</b><span>${b.kills} K / ${b.deaths} D</span><small>${b.active ? `${b.state.toUpperCase()} · [${b.slot}] ${esc(b.weapon)}` : "RESPAWNING"}</small></div>`).join("")}`;
+  if (game.inArena && !game.arena.finished)
+    drawArenaHUD(game, modeNames[game.arena.mode]);
 }
 function matchFinished(result) {
   state.arenaStats.matches++;
@@ -1155,6 +1130,7 @@ function wire() {
     if (e.code === "Tab" && game.inArena && game.locked) {
       e.preventDefault();
       $("#arena-board").classList.remove("hidden");
+      renderArenaHUD();
     }
     if (e.code === "Tab" && !$("#modal").classList.contains("hidden")) {
       const f = [
@@ -1242,7 +1218,11 @@ try {
   game = new RiftWorld({
     matchEnd: matchFinished,
     upgrade: (name) => selectWeapon(name),
-    hurt: () => {
+    hurt: (damage, source) => {
+      if (source) {
+        const angle = Math.atan2(source.x - game.position.x, game.position.z - source.z) + game.yaw;
+        $("#damage-direction").style.transform = "rotate(" + angle + "rad)";
+      }
       const vignette = $("#damage-vignette");
       vignette?.classList.remove("hurt");
       if (vignette) {
@@ -1258,6 +1238,9 @@ try {
     },
     lock: (locked) => {
       $("#session-pause").classList.toggle("hidden", locked || !session || game.arena.finished);
+      $("#session-pause p:not(.eyebrow)").textContent = game.dragLook
+        ? "Right-drag or use the arrow keys to look. Escape pauses the game."
+        : game.touch ? "Tap Resume to continue." : "Resume to capture the mouse.";
       if (!locked) $("#arena-board").classList.add("hidden");
     },
     ammo: (n, reloading) => {
@@ -1301,8 +1284,8 @@ try {
   wire();
   setupTouch(game);
   header();
+  setInterval(() => { if (game.locked && game.inArena) renderArenaHUD(); }, 100);
   setInterval(() => {
-    renderArenaHUD();
     const epoch = today();
     if (state.daily.day !== epoch) {
       state.daily = dailyProgress();

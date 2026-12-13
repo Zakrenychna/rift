@@ -546,6 +546,7 @@ export class BotArena {
       actor.model.userData.active = false;
     }
     this.killFeed.push({
+      time: this.time,
       killer: attacker.name,
       victim: actor.name,
       team: attacker.team,

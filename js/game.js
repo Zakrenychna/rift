@@ -116,12 +116,12 @@ export class RiftWorld {
       if (this.locked) this.unlock();
     });
     document.addEventListener("pointerlockchange", () => {
-      if (!this.touch)
+      if (!this.touch && !this.dragLook)
         this.setLocked(document.pointerLockElement === this.renderer.domElement);
     });
     document.addEventListener("pointerlockerror", () => this.lockFailed());
     document.addEventListener("mousemove", (e) => {
-      if (!this.locked) return;
+      if (!this.locked || this.touch || (this.dragLook && !(e.buttons & 2))) return;
       this.yaw -= e.movementX * 0.002 * this.sensitivity;
       this.pitch = THREE.MathUtils.clamp(
         this.pitch - e.movementY * 0.002 * this.sensitivity,
@@ -131,6 +131,7 @@ export class RiftWorld {
     });
     window.addEventListener("keydown", (e) => {
       if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+      if (e.code === "Escape" && this.locked && (this.dragLook || this.touch)) return this.unlock();
       if (!this.locked || !this.canAct()) return;
       this.keys[e.code] = true;
       if (["Space", "Tab"].includes(e.code)) e.preventDefault();
@@ -199,6 +200,7 @@ export class RiftWorld {
     this.medkitStarted = null;
     this.burstLeft = undefined;
     document.body.classList.toggle("pointer-locked", value);
+    document.body.classList.toggle("drag-look", !!this.dragLook && value);
     this.events.lock?.(value);
   }
   unlock() {
@@ -207,13 +209,16 @@ export class RiftWorld {
   }
   lockFailed() {
     if (this.locked || !this.exploring) return;
-    this.setLocked(false);
-    this.events.message?.("Mouse capture failed. Select Resume to try again.");
+    // Embedded browsers may not expose pointer lock. A held right button
+    // scopes mouse motion to deliberate drags; arrow keys allow full turns.
+    this.dragLook = true;
+    this.setLocked(true);
+    this.events.message?.("Mouse capture unavailable · Right-drag or use arrows to look · Esc pauses");
   }
   lock() {
     this.exploring = true;
     document.activeElement?.blur();
-    if (this.touch) return this.setLocked(true);
+    if (this.touch || this.dragLook) return this.setLocked(true);
     try {
       this.renderer.domElement.requestPointerLock()?.catch(() => this.lockFailed());
     } catch {
@@ -732,6 +737,12 @@ export class RiftWorld {
   }
   update(dt) {
     const t = this.elapsed;
+    if (this.locked && this.dragLook) {
+      const turn = dt * 2.2 * this.sensitivity;
+      this.yaw += ((this.keys.ArrowLeft ? 1 : 0) - (this.keys.ArrowRight ? 1 : 0)) * turn;
+      this.pitch = THREE.MathUtils.clamp(this.pitch +
+        ((this.keys.ArrowUp ? 1 : 0) - (this.keys.ArrowDown ? 1 : 0)) * turn * .6, -1.48, 1.48);
+    }
     if (
       this.locked &&
       this.canAct() && (!this.inArena || this.arena.time >= this.arena.warmup)

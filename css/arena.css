@@ -1,0 +1,223 @@
+/* In-game overlays. Keep the middle of the screen clear for the arena. */
+.cyan-team { color: #65e6ff }
+.ember-team { color: #ff7799 }
+.in-session { user-select: none; overflow: hidden }
+.game-hud { --glass: #08101cda; --frame: 1px solid #dae9ff35 }
+.hud-top .eyebrow { font: 700 14px var(--display); text-shadow: 0 1px 5px black; text-transform: uppercase }
+.pointer-locked #exit-range { display: none }
+.crosshair-game {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at center, #fff 1.3px, transparent 1.6px),
+    linear-gradient(#fff,#fff) center top / 2px 5px,
+    linear-gradient(#fff,#fff) center bottom / 2px 5px,
+    linear-gradient(#fff,#fff) left center / 5px 2px,
+    linear-gradient(#fff,#fff) right center / 5px 2px;
+  background-repeat: no-repeat;
+  filter: drop-shadow(0 0 1px #111) drop-shadow(0 0 2px #111);
+}
+.hit-marker { font: 600 40px/1 Arial, sans-serif; text-shadow: 0 0 4px #242120 }
+#damage-direction {
+  position: absolute;
+  inset: 0;
+  width: 170px;
+  height: 170px;
+  margin: auto;
+  background: conic-gradient(from -36deg, transparent, #ff264a 36deg, transparent 72deg);
+  mask: radial-gradient(circle at center, transparent 60%, black 64% 68%, transparent 69%);
+}
+.in-arena .hud-top .eyebrow, .in-arena .range-stats { display: none }
+.in-arena .hud-bottom { left: auto }
+#radar {
+  position: absolute;
+  left: 30px;
+  top: 24px;
+  width: clamp(135px, 18vh, 206px);
+  aspect-ratio: 1;
+  background: #071220bc;
+  border: 1px solid #c2d7fb66;
+  box-shadow: 0 4px 16px #0406112b;
+  clip-path: polygon(0 0,100% 0,100% 90%,90% 100%,0 100%);
+}
+#arena-score, .objective-status, #arena-death, #arena-board {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+  text-transform: uppercase;
+  background: var(--glass);
+  border: var(--frame);
+}
+#arena-score {
+  top: 24px;
+  display: flex;
+  letter-spacing: .07em;
+  font-weight: 700;
+  white-space: nowrap;
+  line-height: 1;
+}
+#arena-score > .cyan-team, #arena-score > .ember-team {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 118px;
+  padding: 0 18px;
+  border-top: 3px solid;
+}
+#arena-score > .cyan-team { background: linear-gradient(120deg,#2adcff2a,transparent) }
+#arena-score > .ember-team { background: linear-gradient(-120deg,#ff28492a,transparent) }
+#arena-score b { font-size: 36px }
+#arena-score .clock {
+  padding: 9px 14px 7px;
+  font: bold 20px/1.15 var(--mono);
+  background: #0003;
+  letter-spacing: .01em;
+}
+#arena-score small { display: block; color: #d2dded; font: 600 13px var(--display); letter-spacing: .09em; margin-bottom: 3px }
+.objective-status { top: calc(100% + 6px); padding: 6px 12px; font-size: 14px; letter-spacing: .08em }
+.arena-keys {
+  position: absolute;
+  top: 27px;
+  right: 30px;
+  font: 600 14px var(--display);
+  text-shadow: 0 1px 5px #000, 0 1px 8px #000;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+#arena-health, .weapon-readout {
+  background: var(--glass);
+  border: var(--frame);
+  padding: 11px 16px;
+}
+#arena-health {
+  --status: #5ee2ff;
+  position: absolute;
+  bottom: 25px;
+  left: 30px;
+  width: clamp(232px, 18.4vw, 320px);
+  border-left: 3px solid var(--status);
+}
+#arena-health.critical { --status: #ff4d59 }
+.health-numbers, .squad-actions { display: flex; align-items: center; justify-content: space-between }
+.health-numbers b { font-size: 35px; line-height: 1; font-variant-numeric: tabular-nums }
+.health-numbers i { color: var(--status); font-size: 17px; font-style: normal }
+.health-numbers small { font: 12px var(--mono); color: #d0dbed }
+#arena-health .progress { height: 6px; background: #ffffff29; margin-top: 8px }
+#arena-health .progress i { background: var(--status); transition: width .12s }
+.squad-actions {
+  font: 600 14px var(--display);
+  text-transform: uppercase;
+  margin-top: 11px;
+  letter-spacing: .04em;
+}
+.squad-actions kbd, .weapon-icon {
+  font: 700 12px var(--mono);
+  padding: 1px 5px;
+  border: 1px solid #dae4ff7a;
+  color: #fff;
+  margin-right: 2px;
+}
+.weapon-readout { border-right: 3px solid var(--ember) }
+.weapon-readout small { font: 600 13px var(--display); color: #bbcbdb; letter-spacing: .13em }
+.weapon-readout b { font-size: 24px; line-height: 1.15 }
+.ammo { align-items: baseline; display: flex; gap: 7px; margin-left: 18px }
+.ammo b { font-size: 38px }
+.ammo i { font: 600 17px var(--display); color: #b8c5d6 }
+.range-stats { color: #e0ebfa; background: var(--glass); padding: 12px 20px; font: 600 14px var(--display); letter-spacing: .08em }
+.range-stats b { font-size: 21px }
+#arena-feed { position: absolute; right: 30px; top: 60px; text-align: right; font-weight: 700; letter-spacing: .06em }
+#arena-feed p { margin: 5px 0 0 auto; padding: 5px 14px; background: var(--glass); width: max-content }
+#arena-feed p span { color: #fff; margin-inline: 10px }
+#arena-death {
+  top: 34%;
+  transform: translate(-50%, -50%);
+  padding: 12px 45px;
+  background: linear-gradient(90deg, transparent, #080d17dc 18% 82%, transparent);
+  border: 0;
+  white-space: nowrap;
+}
+#arena-death small { font-weight: 700; letter-spacing: .16em; font-size: 21px }
+#arena-death b { display: block; font-size: 54px; line-height: 1 }
+#arena-death p { margin: 8px 0 0; font-size: 14px; color: #d6e1f5; letter-spacing: .11em }
+#arena-board {
+  z-index: 1;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  text-align: left;
+  width: min(660px, 92vw);
+  padding: 25px;
+  background: #0d121bf2;
+  box-shadow: 0 0 0 100vmax #02050a60;
+}
+#arena-board h3 { font-size: 34px; margin: 0 0 16px }
+.scoreboard-row {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 1fr 1fr 1.15fr;
+  gap: 12px;
+  padding: 12px 6px;
+  border-top: 1px solid var(--line);
+  font: 600 17px var(--display);
+}
+.scoreboard-row small { font: 11px var(--mono); color: #b2bed1; margin-left: 4px }
+.in-session .toast {
+  bottom: 16%;
+  left: 50%;
+  right: auto;
+  transform: translate(-50%, 5px);
+  background: var(--glass, #0b101bdb);
+  border: 0;
+  padding: 8px 18px;
+  font: 600 16px var(--display);
+  letter-spacing: .04em;
+  text-align: center;
+  width: max-content;
+  max-width: 75%;
+}
+.in-session .toast.show { transform: translate(-50%, 0) }
+@media (max-width: 920px), (max-height: 540px) {
+  .arena-keys { display: none }
+  #radar { width: 110px; left: 12px; top: 12px }
+  #arena-score { top: 12px; font-size: 13px }
+  #arena-score b { font-size: 26px }
+  #arena-score .clock { font-size: 16px; padding: 6px }
+  #arena-score small { font-size: 11px }
+  #arena-score > .cyan-team, #arena-score > .ember-team { padding: 0 8px; min-width: 72px; gap: 6px }
+  #arena-feed { right: 10px; font-size: 12px }
+  #arena-board { padding: 14px }
+  .scoreboard-row { font-size: 14px; padding: 6px; gap: 4px }
+  .scoreboard-row small { font-size: 9px }
+  #arena-health { bottom: 15px; left: 12px; width: 194px; padding: 8px 10px }
+  .squad-actions { font-size: 12px }
+  .health-numbers b, .ammo b { font-size: 24px }
+  .weapon-readout { padding: 7px 10px; gap: 6px }
+  .weapon-readout b { font-size: 17px }
+  .ammo { margin-left: 8px }
+  .objective-status { font-size: 11px; padding: 4px 8px }
+}
+.touch-enabled .arena-keys, .touch-enabled .squad-actions kbd,
+.touch-enabled #radar, .touch-enabled #arena-feed { display: none }
+.touch-enabled .squad-actions { font-size: 11px; margin-top: 3px }
+.touch-enabled .health-numbers small { font-size: 9px }
+.touch-enabled #arena-score { top: 8px }
+@media (max-width: 655px) {
+  #radar, #arena-feed { display: none }
+  #arena-score > .cyan-team, #arena-score > .ember-team { min-width: 59px }
+  #arena-score small { font-size: 10px }
+  #arena-score { font-size: 12px }
+  #arena-death { padding: 10px 20px }
+  #arena-death small { font-size: 16px }
+  #arena-death b { font-size: 34px }
+  #arena-death p { font-size: 12px }
+  .scoreboard-row small { display: block; margin-left: 0 }
+  #arena-health { bottom: 86px }
+}
+@media (max-height: 500px) {
+  #arena-death { top: 40%; padding: 7px 30px }
+  #arena-death b { font-size: 28px }
+  #arena-death p, #arena-death small { font-size: 12px }
+  #arena-board .eyebrow { margin-bottom: 6px }
+}

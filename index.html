@@ -262,7 +262,17 @@
       </div>
       <div id="use-prompt"></div>
       <div id="drill-hud"></div>
-      <div class="crosshair-game">+</div>
+      <div class="crosshair-game" aria-hidden="true"></div>
+      <div id="arena-hud" class="hidden">
+        <canvas id="radar" width="336" height="336" aria-label="Arena map"></canvas>
+        <div id="arena-score"></div>
+        <div id="arena-health"></div>
+        <div id="arena-feed"></div>
+        <div id="arena-death" hidden></div>
+        <div id="arena-board" class="hidden"></div>
+        <div class="arena-keys">TAB &nbsp; Scoreboard &nbsp; / &nbsp; ESC &nbsp; Pause</div>
+      </div>
+      <div id="damage-vignette"><div id="damage-direction"></div></div>
       <div class="hit-marker">×</div>
       <div class="hud-bottom">
         <div class="weapon-readout">

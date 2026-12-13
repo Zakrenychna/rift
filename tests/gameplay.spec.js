@@ -1,4 +1,5 @@
-﻿import { test, expect } from "@playwright/test";
+import { releaseControls } from "./session.js";
+import { test, expect } from "@playwright/test";
 
 test("weapon firing roster, collision, sliding, cosmetics and pause invariants", async ({
   page,
@@ -58,8 +59,7 @@ test("weapon firing roster, collision, sliding, cosmetics and pause invariants",
     return game.slideEnd > 0;
   });
   expect(slide).toBe(true);
-  // Unlock through the browser API, the same state transition triggered by Escape.
-  await page.evaluate(() => document.exitPointerLock());
+  await releaseControls(page);
   await expect(page.locator("#session-pause")).toBeVisible();
   const before = await page.evaluate(async () => {
     const { game } = await import("/js/main.js");

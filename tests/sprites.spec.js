@@ -1,3 +1,4 @@
+import { releaseControls } from "./session.js";
 import { test, expect } from "@playwright/test";
 
 test("generated atlas loads, all effects are batched into one draw call, pool is bounded and recycled", async ({
@@ -133,7 +134,7 @@ test("game shooting uses atlas sprites, settings change budgets and textures and
   expect(shot.shots).toBe(1);
   expect(shot.hits).toBe(1);
   expect(shot.geometricParticles).toBe(false);
-  await page.evaluate(() => document.exitPointerLock());
+  await releaseControls(page);
   await page.locator("#pause-hub").click();
   await page.locator("#settings-button").click();
   await page.locator("#quality").selectOption("low");
