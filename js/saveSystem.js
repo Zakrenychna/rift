@@ -60,7 +60,7 @@ export function validateSave(input) {
   d.arenaStats.wins = Math.min(d.arenaStats.wins, d.arenaStats.matches);
   if (["recruit", "operative", "veteran"].includes(input.botDifficulty))
     d.botDifficulty = input.botDifficulty;
-  if (["nexus", "crossfire", "pillars", "arena", "foundry", "dunes"].includes(input.arenaMap))
+  if (["nexus", "crossfire", "pillars", "arena", "foundry", "dunes", "ruins", "relay", "frontline", "canopy"].includes(input.arenaMap))
     d.arenaMap = input.arenaMap;
   if (["tdm", "elimination", "elimination7", "control", "hardpoint", "arsenal"].includes(input.arenaMode))
     d.arenaMode = input.arenaMode;

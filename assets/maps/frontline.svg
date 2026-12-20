@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 420">
+<defs><linearGradient id="s" y2="1"><stop stop-color="#65778a"/><stop offset="1" stop-color="#d4a17b"/></linearGradient><pattern id="d" width="36" height="24" patternUnits="userSpaceOnUse"><path d="M0 17l17-8 19 6" fill="none" stroke="#d3b28c" stroke-opacity=".22" stroke-width="2"/></pattern></defs>
+<rect width="960" height="420" fill="url(#s)"/><path d="M0 273h960v147H0" fill="#62584a"/><path d="M0 273h960v147H0" fill="url(#d)"/>
+<g fill="#4e4d49" stroke="#282c30" stroke-width="8"><path d="M58 274V143l85-57 88 61v127zM305 274V165l72-49 92 57v101zM635 274V128l88-62 111 72v136zM833 274V185l55-36 48 31v94z"/></g>
+<g fill="#222629"><path d="M111 169h43v50h-43zm263 15h42v48h-42zm374-2h57v49h-57z"/></g>
+<path d="M0 348l145-30 128 24 150-45 125 25 150-39 262 27" fill="none" stroke="#b4936e" stroke-width="46"/><path d="M0 348l145-30 128 24 150-45 125 25 150-39 262 27" fill="none" stroke="#332e29" stroke-width="25"/>
+<g fill="#ede0c3"><path d="M512 160l18-7 20 7-20 8zM531 143l18-7 20 7-20 8zM550 160l18-7 20 7-20 8z"/></g>
+<text x="38" y="48" fill="#fff1db" font-family="Arial" font-size="23" font-weight="700" letter-spacing="5">NO MAN'S LAND / FRONTLINE</text></svg>

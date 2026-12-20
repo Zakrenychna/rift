@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 420">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#343548"/><stop offset="1" stop-color="#d07855"/></linearGradient>
+    <linearGradient id="fire" x2="0" y2="1"><stop stop-color="#fff5a1"/><stop offset=".35" stop-color="#ff9b37"/><stop offset="1" stop-color="#d9361a"/></linearGradient>
+    <pattern id="ash" width="34" height="22" patternUnits="userSpaceOnUse"><path d="M0 16l18-7 16 5" fill="none" stroke="#baa18a" stroke-opacity=".23" stroke-width="2"/></pattern>
+  </defs>
+  <rect width="960" height="420" fill="url(#sky)"/><path d="M0 286Q200 254 360 292T690 276T960 288V420H0Z" fill="#514a47"/>
+  <path d="M0 286Q200 254 360 292T690 276T960 288V420H0Z" fill="url(#ash)"/>
+  <path d="M0 361l155-29 118 18 142-36 120 23 145-42 280 16" fill="none" stroke="#9a7956" stroke-width="42" stroke-linejoin="round"/>
+  <path d="M0 361l155-29 118 18 142-36 120 23 145-42 280 16" fill="none" stroke="#302a27" stroke-width="24" stroke-linejoin="round"/>
+  <g fill="#c19868" opacity=".72"><circle cx="322" cy="320" r="22"/><circle cx="322" cy="320" r="13" fill="#6f5b47"/><circle cx="550" cy="306" r="30"/><circle cx="550" cy="306" r="17" fill="#6f5b47"/></g>
+  <circle cx="771" cy="94" r="38" fill="#ffcb91" opacity=".72"/><path d="M0 275h960" stroke="#ffae75" stroke-opacity=".28" stroke-width="3"/>
+  <g fill="#594b45" stroke="#29292d" stroke-width="9" stroke-linejoin="round">
+    <path d="M72 275V155l77-57 90 56v121h-42v-78h-77v78z"/><path d="M314 287V177l72-48 88 50v108h-38v-68h-75v68z"/>
+    <path d="M611 280V143l80-57 103 58v136h-47v-84h-86v84z"/><path d="M807 282V190l56-42 62 40v94h-34v-52h-52v52z"/>
+  </g>
+  <g fill="#302d31"><path d="M55 160l20-38 12 17 27-35 7 33 29-37 2 38 32-24 27 29 25 6-18 24z"/><path d="M600 149l22-40 13 20 31-48 8 42 28-30 8 42 28-14 19 36z"/></g>
+  <g fill="#17191f"><path d="M117 196h36v48h-36zm225 7h38v45h-38zm280 5h38v43h-38zm260 4h29v36h-29z"/></g>
+  <g fill="url(#fire)" opacity=".98"><path d="M170 245q-17-32 5-52 2 17 11 23 0-30 21-50-4 27 12 40 15 13 2 39z"/><path d="M678 248q-20-31 2-55 3 16 13 23 1-30 21-48-4 25 12 38 15 14 2 42z"/></g>
+  <g fill="#ffb050" opacity=".8"><circle cx="192" cy="177" r="4"/><circle cx="216" cy="190" r="3"/><circle cx="690" cy="179" r="4"/><circle cx="720" cy="195" r="3"/></g>
+  <path d="M480 286l-72 134m72-134 72 134" stroke="#b69677" stroke-opacity=".38" stroke-width="7"/>
+  <text x="38" y="48" fill="#fff3db" font-family="Arial,sans-serif" font-size="23" font-weight="700" letter-spacing="5">ASHEN VALE  /  RUINS</text>
+</svg>

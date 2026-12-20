@@ -706,8 +706,12 @@ const modeRules = {
   arsenal: "Race the leading enemy bot to 8 eliminations. Each elimination advances your weapon.",
 };
 const mapNames = {
-  nexus: "Nexus Grid", crossfire: "Crossfire", pillars: "Pillars",
-  arena: "Whiteout", foundry: "Foundry", dunes: "Dunes",
+  nexus: "Nexus // Futuristic Orbital Warzone", crossfire: "Meridian // Earth War City",
+  pillars: "Whiteout // Arctic Military Outpost", arena: "Tidebreak // Tropical Warzone",
+  foundry: "Cinderworks // Futuristic Weapons Foundry", dunes: "Redglass // Desert War Ruins",
+  ruins: "Ashen Vale // Earth Wartorn Village",
+  relay: "Farpoint // Orbital Shipyard", frontline: "No Man's Land // Frontline",
+  canopy: "Greenline // Jungle Outpost",
 };
 function options(choices, selection) {
   return Object.entries(choices).map(([key, label]) =>
@@ -750,7 +754,7 @@ function arenaSetup() {
     </div></div>`);
   const maps = $("#arena-map"), mode = $("#arena-mode"), teamSize = $("#arena-team-size");
   maps.onchange = () => {
-    $("#map-thumb").src = assetUrl("maps/" + maps.value + ".webp");
+    $("#map-thumb").src = assetUrl("maps/" + maps.value + (["ruins","relay","frontline","canopy"].includes(maps.value) ? ".svg" : ".webp"));
     $("#map-thumb").alt = mapNames[maps.value] + " arena";
   };
   for (const [selector, step] of [[".prev-map", -1], [".next-map", 1]]) {

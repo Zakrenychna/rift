@@ -5,11 +5,13 @@ import { arenaMaps } from "../js/arenaMaps.js";
 const dataUrl = async (file, mime) =>
   `data:${mime};base64,${(await readFile(file)).toString("base64")}`;
 const images = {};
-for (const name of [
-  ...Object.keys(arenaMaps).map((name) => "maps/" + name + ".webp"),
-  "sprites/rift-fx-512-v1.webp",
-  "sprites/rift-fx-1024-v1.webp",
-]) images[name] = await dataUrl("assets/" + name, "image/webp");
+for (const map of Object.keys(arenaMaps)) {
+  const svg = ["ruins", "relay", "frontline", "canopy"].includes(map);
+  const name = `maps/${map}.${svg ? "svg" : "webp"}`;
+  images[name] = await dataUrl("assets/" + name, svg ? "image/svg+xml" : "image/webp");
+}
+for (const name of ["sprites/rift-fx-512-v1.webp", "sprites/rift-fx-1024-v1.webp"])
+  images[name] = await dataUrl("assets/" + name, "image/webp");
 
 let html = await readFile("index.html", "utf8");
 const styles = [];

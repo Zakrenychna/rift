@@ -18,6 +18,18 @@
   background-repeat: no-repeat;
   filter: drop-shadow(0 0 1px #111) drop-shadow(0 0 2px #111);
 }
+.is-aiming .crosshair-game {
+  width: 10px;
+  height: 10px;
+  background:
+    radial-gradient(circle at center, #fff 1.4px, transparent 1.7px),
+    linear-gradient(#fff,#fff) center top / 1px 2px,
+    linear-gradient(#fff,#fff) center bottom / 1px 2px,
+    linear-gradient(#fff,#fff) left center / 2px 1px,
+    linear-gradient(#fff,#fff) right center / 2px 1px;
+  background-repeat: no-repeat;
+  filter: drop-shadow(0 0 2px #111);
+}
 .hit-marker { font: 600 40px/1 Arial, sans-serif; text-shadow: 0 0 4px #242120 }
 #damage-direction {
   position: absolute;

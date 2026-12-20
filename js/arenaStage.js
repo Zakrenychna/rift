@@ -1,5 +1,5 @@
 import { THREE } from "./models.js";
-import { arenaMaps } from "./arenaMaps.js";
+import { arenaMaps, houseFloorHeight, houseSegments } from "./arenaMaps.js";
 
 const PI = Math.PI;
 const ally = "#40dbff", rival = "#ff4666";
@@ -44,7 +44,7 @@ function makeSky(group, name, style) {
       horizon: { value: new THREE.Color(style.horizon) },
       sky: { value: new THREE.Color(style.sky) },
       zenith: { value: new THREE.Color(style.zenith) },
-      rings: { value: ["nexus", "pillars", "arena"].includes(name) ? 1 : 0 },
+      rings: { value: ["nexus", "pillars", "arena", "relay"].includes(name) ? 1 : 0 },
       planetSize: { value: name === "foundry" ? 0.105 : name === "pillars" ? 0.26 : 0.185 },
       time: { value: 0 },
     },
@@ -118,9 +118,19 @@ function floorMap(style) {
     const rng = sequence(19);
     ctx.scale(2048 / 56, 2048 / 56);
     ctx.translate(28, 28);
-    ctx.fillStyle = "#162031";
+    ctx.fillStyle = style.architecture === "ruins" ? style.deck : "#162031";
     ctx.fillRect(-28, -28, 56, 56);
-    for (let z = -28; z < 28; z += 4) {
+    if (style.architecture === "ruins") {
+      for (let i=0;i<9000;i++) {
+        ctx.fillStyle=i%3===0?"#c5a07820":i%3===1?"#1a171522":"#d2b08b18";
+        ctx.beginPath();
+        ctx.ellipse(rng()*56-28,rng()*56-28,.08+rng()*.45,.035+rng()*.13,rng()*PI,0,PI*2);
+        ctx.fill();
+      }
+      for (const x of [-24,-16,-8,0,8,16,24]) {
+        ctx.fillStyle="#a28a6e19";ctx.fillRect(x,-28,.28,56);
+      }
+    } else for (let z = -28; z < 28; z += 4) {
       for (let x = -28; x < 28; x += 4) {
         ctx.fillStyle = style.deck;
         ctx.fillRect(x + .022, z + .022, 3.956, 3.956);
@@ -134,6 +144,54 @@ function floorMap(style) {
           for (const b of [.14, 3.86]) ctx.fillRect(x+a-.04, z+b-.04, .08, .08);
         }
         for (let i = 0; i < 6; i++) ctx.fillRect(x + .26 + i * .11, z + .12, .07, .18);
+      }
+    }
+    // Terrain language is painted into the single shared floor texture.
+    if (style.architecture === "city") {
+      ctx.strokeStyle = "#171d2780"; ctx.lineWidth = .72;
+      for (const x of [-11, 0, 11]) {
+        ctx.beginPath(); ctx.moveTo(x,-28); ctx.lineTo(x,28); ctx.stroke();
+      }
+      ctx.setLineDash([.7,.8]); ctx.strokeStyle="#f0c77a"; ctx.lineWidth=.12;
+      ctx.beginPath(); ctx.moveTo(0,-28); ctx.lineTo(0,28); ctx.stroke(); ctx.setLineDash([]);
+    } else if (style.architecture === "alpine") {
+      ctx.strokeStyle="#f0fbff99"; ctx.lineWidth=.09;
+      for (let i=0;i<38;i++) {
+        const x=-26+rng()*52, z=-26+rng()*52;
+        ctx.beginPath(); ctx.moveTo(x,z); ctx.lineTo(x+rng()*2-1,z+rng()*2-1); ctx.stroke();
+      }
+    } else if (style.architecture === "island") {
+      ctx.strokeStyle="#f7e0a766"; ctx.lineWidth=.13;
+      for (let z=-25;z<26;z+=2.7) {
+        ctx.beginPath(); ctx.moveTo(-27,z); ctx.quadraticCurveTo(-8,z+.8,4,z-.2); ctx.quadraticCurveTo(17,z-.9,27,z+.2); ctx.stroke();
+      }
+      ctx.fillStyle="#43b7a433"; ctx.beginPath(); ctx.ellipse(0,0,5.8,3.8,-.2,0,PI*2); ctx.fill();
+    } else if (style.architecture === "industrial") {
+      ctx.fillStyle="#f3a72c77";
+      for (const z of [-25,25]) for (let x=-27;x<27;x+=1.2) {
+        ctx.beginPath(); ctx.moveTo(x,z- .22); ctx.lineTo(x+.42,z-.22); ctx.lineTo(x+1.05,z+.22); ctx.lineTo(x+.63,z+.22); ctx.fill();
+      }
+      ctx.strokeStyle="#17191d99"; ctx.lineWidth=.25;
+      for (const x of [-7,7]) { ctx.beginPath();ctx.moveTo(x,-25);ctx.lineTo(x,25);ctx.stroke(); }
+    } else if (style.architecture === "desert") {
+      ctx.strokeStyle="#f8d09672"; ctx.lineWidth=.22;
+      for (let i=0;i<18;i++) {
+        const z=-25+i*2.9;
+        ctx.beginPath();ctx.moveTo(-28,z);ctx.bezierCurveTo(-9,z-1.8,10,z+1.5,28,z-.4);ctx.stroke();
+      }
+    } else if (style.architecture === "space") {
+      ctx.strokeStyle="#6fe4ff55";ctx.lineWidth=.12;
+      for (const x of [-20,-10,0,10,20]) {ctx.beginPath();ctx.moveTo(x,-27);ctx.lineTo(x,27);ctx.stroke();}
+      ctx.strokeStyle="#e2a9ff88";ctx.lineWidth=.2;ctx.strokeRect(-7,-7,14,14);
+    } else if (style.architecture === "battlefield") {
+      ctx.strokeStyle="#d3b18973";ctx.lineWidth=.28;
+      for (let i=0;i<20;i++) {
+        const z=-26+i*2.6;ctx.beginPath();ctx.moveTo(-28,z);ctx.bezierCurveTo(-9,z-1,10,z+1,28,z-.5);ctx.stroke();
+      }
+    } else if (style.architecture === "jungle") {
+      for (let i=0;i<80;i++) {
+        const x=rng()*52-26,z=rng()*52-26;
+        ctx.fillStyle=i%2?"#244e37aa":"#90a95599";ctx.beginPath();ctx.arc(x,z,.14+rng()*.32,0,PI*2);ctx.fill();
       }
     }
     for (const sign of [-1, 1]) {
@@ -184,6 +242,14 @@ function floorMap(style) {
         ctx.fillStyle = "#020c1914";
         ctx.fillRect(left-r, top-r, w+2*r, d+2*r);
       }
+    }
+    for (const house of style.houses || []) {
+      const x=house.x-house.w/2, z=house.z-house.d/2;
+      ctx.strokeStyle="#dfc4a26e";ctx.lineWidth=.16;
+      ctx.strokeRect(x,z,house.w,house.d);
+      const doorZ=house.door === "south" ? z+house.d : z;
+      ctx.fillStyle=style.deck;ctx.fillRect(house.x-1.35,doorZ-.18,2.7,.36);
+      ctx.fillStyle="#ef703c99";ctx.beginPath();ctx.arc(house.x,house.z,.34,0,PI*2);ctx.fill();
     }
     for (let i = 0; i < 28; i++) {
       ctx.lineWidth = .12 * i;
@@ -314,10 +380,10 @@ function structures(group, name, style) {
   const lights = new Parts(new THREE.MeshBasicMaterial({ toneMapped: false }));
   const backdrop = new Parts(new THREE.MeshBasicMaterial({ toneMapped: false }));
   const rng = sequence(105 + name.length);
-  const pale = name === "arena";
+  const pale = name === "pillars";
   const basalt = pale ? "#7394ab" : dark;
   const trim = style.trim;
-  const mountain = name === "dunes" || pale;
+  const mountain = ["dunes", "pillars"].includes(name);
   if (mountain) landscape(group, pale, rng);
 
   function face(x, z, yaw) {
@@ -327,7 +393,7 @@ function structures(group, name, style) {
     );
   }
 
-  for (const [x, z, w, d, h] of style.blocks) {
+  for (const [x, z, w, d, h] of (style.architecture === "ruins" ? [] : style.blocks)) {
     armor.add(x, h/2, z, w, h, d, basalt);
     panels.add(x, h-.095, z, w+.15, .2, d+.15, style.hull);
     for (let i = 0; i < 4; i++) {
@@ -351,7 +417,7 @@ function structures(group, name, style) {
       for (const sign of [-1,1]) {
         side(armor, sign * (length/2 - .07), h/2, .046, .23, h-.1, .15, steel);
         side(armor, sign * (length/2 - .07), h*.27, .095, .23, h*.14, .1, style.paint);
-        if (name === "pillars" || (name === "nexus" && x === 200))
+        if (style.architecture === "orbital" || (style.architecture === "alpine" && h > 4))
           side(lights, sign * (length/2 - .07), h*.65, .136, .075, h*.4, .05, trim);
       }
       side(armor, 0, .13, .072, length, .22, .17, basalt);
@@ -386,7 +452,7 @@ function structures(group, name, style) {
         wall(lights, x+.7, 10.52, -1.25, .15, .17, .17, edge);
       }
     }
-    if (mountain) continue;
+    if (mountain || name === "arena" || ["ruins","space","battlefield","jungle"].includes(style.architecture)) continue;
     for (let j = -10; j <= 10; j++) {
       // Leave a vista behind the nearest objective and the ringed planet.
       const x = j * 7 + rng() * 4;
@@ -414,6 +480,266 @@ function structures(group, name, style) {
   panels.draw(group);
   lights.draw(group);
   backdrop.draw(group);
+  if (style.architecture === "ruins") ruinedHouses(group, style);
+}
+
+function ruinedHouses(group, style) {
+  const masonry = new THREE.MeshStandardMaterial({color:style.hull,roughness:.96});
+  const char = new THREE.MeshStandardMaterial({color:"#292724",roughness:1});
+  const timber = new THREE.MeshStandardMaterial({color:"#49382e",roughness:.95});
+  const ash = new THREE.MeshStandardMaterial({color:"#86796c",roughness:1});
+  const addBox=(x,y,z,w,h,d,mat,rz=0,rx=0)=>{
+    const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
+    mesh.position.set(x,y,z);mesh.rotation.set(rx,0,rz);mesh.castShadow=true;mesh.receiveShadow=true;group.add(mesh);return mesh;
+  };
+  for (const house of style.houses) {
+    const cx=200+house.x, cz=house.z, w=house.w, d=house.d;
+    for (const p of houseSegments("ruins")) {
+      if (Math.abs(p.x-cx) < w+1 && Math.abs(p.z-cz) < d+1) {
+        const height=p.h;
+        addBox(p.x,.12+height/2,p.z,p.w,height,p.d,p.z===cz?char:masonry);
+        // Jagged burnt wall tops and exposed beams make the rooms readable.
+        if (p.w > p.d) {
+          addBox(p.x,.12+height+.12,p.z,p.w*.55,.24,p.d*1.28,timber,(p.x%2)*.025);
+          if (p.w > 3) addBox(p.x-p.w*.34,.12+height*.73,p.z,p.w*.08,height*.55,p.d*1.6,char);
+        } else {
+          addBox(p.x,.12+height+.12,p.z,p.w*1.5,.24,p.d*.5,timber);
+        }
+      }
+    }
+    // Repeated window bays and balcony slabs read as a burnt two or three
+    // storey apartment block, while the missing roof exposes the rooms below.
+    for (const level of [4.1,7.1]) {
+      for (const side of [-1,1]) for (const offset of [-w*.29,0,w*.29]) {
+        addBox(cx+offset,level,cz+side*(d/2+.065),1.55,1.35,.13,char);
+      }
+      for (const side of [-1,1]) for (const offset of [-d*.25,d*.25]) {
+        addBox(cx+side*(w/2+.065),level,cz+offset,.13,1.35,1.5,char);
+      }
+      addBox(cx+w*.23,level-.9,cz+d/2+.55,w*.42,.3,1.1,timber,.025);
+      addBox(cx-w*.28,level-.9,cz-d/2-.46,w*.33,.3,.9,char,-.035);
+    }
+    for (const y of [3.15,6.2]) {
+      addBox(cx,y,cz+d/2+.1,w*.92,.3,.36,timber);
+      addBox(cx,y,cz-d/2-.1,w*.92,.3,.36,char);
+    }
+    // Broken roof wings sit above the apartment floors and leave a large opening.
+    const roofY=house.height-.35;
+    addBox(cx-w*.27,roofY,cz-d*.43,w*.47,.3,d*.19,char,-.035);
+    addBox(cx+w*.34,roofY-.35,cz+d*.38,w*.3,.3,d*.22,masonry,.055);
+    addBox(cx-w*.42,roofY-.7,cz+d*.05,w*.15,.24,d*.72,timber,.08);
+    // A broad ramp climbs to the surviving upper apartment floor.
+    const rear=house.door === "south" ? -1 : 1;
+    const slope=Math.atan(3.2/(d*.84));
+    addBox(cx+w*.31,1.6,cz,2.8,.3,d*.84,timber,0,house.door === "south" ? slope : -slope);
+    addBox(cx+w*.31-1.42,1.9,cz, .16,.18,d*.84,char,0,house.door === "south" ? slope : -slope);
+    const landingZ=cz+rear*d*.27;
+    addBox(cx,3.25,landingZ,w-1.2,.3,d*.43,masonry);
+    addBox(cx+w*.31,3.55,landingZ,.2,.48,d*.36,timber);
+    // Interior rubble stays low enough to walk over and does not close the room.
+    for (const [dx,dz,s] of [[-.7,-.4,.55],[.9,.75,.42],[-1.2,1.1,.34]]) {
+      const rock=new THREE.Mesh(new THREE.DodecahedronGeometry(s,0),ash);
+      rock.position.set(cx+dx,.25,cz+dz);rock.scale.y=.5;rock.rotation.set(.2,dx,dz);group.add(rock);
+    }
+  }
+  for (const [x,z,w,d,h] of style.blocks) {
+    const slab=addBox(200+x,.22+h*.36,z,w,h*.72,d,char,(x%3)*.035);
+    slab.scale.y=.7;
+    for (let i=0;i<3;i++) {
+      const rock=new THREE.Mesh(new THREE.DodecahedronGeometry(.55+i*.12,0),i%2?masonry:ash);
+      rock.position.set(200+x+(i-1)*w*.28,.3+i*.12,z+(i%2?d*.2:-d*.2));
+      rock.rotation.set(i*.31,i*.8,i*.27);group.add(rock);
+    }
+  }
+}
+
+function buildRuinsTrenches(group,style) {
+  const floorMat=new THREE.MeshStandardMaterial({color:"#342b26",roughness:1});
+  const dirt=new THREE.MeshStandardMaterial({color:"#76604b",roughness:1});
+  const rubble=new THREE.MeshStandardMaterial({color:"#8b7056",roughness:1});
+  for (const trench of style.trenches) {
+    const x=200+trench.x,z=trench.z,a=trench.angle;
+    const strip=new THREE.Mesh(new THREE.BoxGeometry(trench.length,.035,trench.width),floorMat);
+    strip.position.set(x,.025,z);strip.rotation.y=a;group.add(strip);
+    for (const side of [-1,1]) {
+      const offset=side*(trench.width*.72);
+      const berm=new THREE.Mesh(new THREE.BoxGeometry(trench.length,.62,trench.width*.5),dirt);
+      berm.position.set(x+Math.sin(a)*offset,.24,z+Math.cos(a)*offset);
+      berm.rotation.set(0,a,side*.035);berm.castShadow=berm.receiveShadow=true;group.add(berm);
+    }
+    for (let i=0;i<Math.floor(trench.length/2.5);i++) {
+      const along=(i/(trench.length/2.5)-.5)*trench.length;
+      const rock=new THREE.Mesh(new THREE.DodecahedronGeometry(.24+(i%3)*.09,0),rubble);
+      rock.position.set(x+Math.cos(a)*along,.18,z-Math.sin(a)*along);
+      rock.scale.y=.55;group.add(rock);
+    }
+  }
+}
+
+function buildDirtBlasts(group,style) {
+  const cloudMap=texture(128,128,(ctx)=>{
+    const g=ctx.createRadialGradient(64,64,4,64,64,64);
+    g.addColorStop(0,"#c19a6bde");g.addColorStop(.5,"#81664bb8");g.addColorStop(1,"#57463800");
+    ctx.fillStyle=g;ctx.fillRect(0,0,128,128);
+  });
+  return style.trenches.slice(0,4).map((trench,index)=>{
+    const sprite=new THREE.Sprite(new THREE.SpriteMaterial({
+      map:cloudMap,color:"#c49b6c",transparent:true,opacity:0,depthWrite:false,
+    }));
+    sprite.position.set(200+trench.x,1.5,trench.z);sprite.scale.set(1,1,1);group.add(sprite);
+    const points=new Float32Array(18*3);
+    for (let i=0;i<18;i++) points[i*3+1]=.2;
+    const geo=new THREE.BufferGeometry();geo.setAttribute("position",new THREE.BufferAttribute(points,3));
+    const dirt=new THREE.Points(geo,new THREE.PointsMaterial({color:"#b28a5e",size:.22,transparent:true,opacity:0,depthWrite:false}));
+    dirt.position.set(200+trench.x,0,trench.z);group.add(dirt);
+    return {sprite,dirt,origin:{x:200+trench.x,z:trench.z},phase:index*.83};
+  });
+}
+
+function buildRuinsFire(group) {
+  const map=texture(128,192,(ctx)=>{
+    const glow=ctx.createRadialGradient(64,143,4,64,143,82);
+    glow.addColorStop(0,"#fff9c9");glow.addColorStop(.23,"#ffd34a");
+    glow.addColorStop(.57,"#ff6a20");glow.addColorStop(1,"#d82d0800");
+    ctx.fillStyle=glow;ctx.fillRect(0,0,128,192);
+    ctx.beginPath();ctx.moveTo(64,8);ctx.bezierCurveTo(42,50,17,73,37,143);
+    ctx.quadraticCurveTo(50,169,64,174);ctx.quadraticCurveTo(98,158,92,127);
+    ctx.bezierCurveTo(118,88,77,49,64,8);ctx.fillStyle="#fff0a8";ctx.fill();
+    ctx.beginPath();ctx.moveTo(63,75);ctx.bezierCurveTo(40,108,52,147,67,151);
+    ctx.bezierCurveTo(86,133,80,103,63,75);ctx.fillStyle="#ff8c21";ctx.fill();
+  });
+  const fires=[];
+  for (const [x,z] of [[-12,-12],[13,-12],[0,13]]) {
+    const sprite=new THREE.Sprite(new THREE.SpriteMaterial({
+      map,color:"#ff9b3d",transparent:true,opacity:.9,depthWrite:false,
+      blending:THREE.AdditiveBlending,toneMapped:false,
+    }));
+    sprite.position.set(200+x,2.1,z);sprite.scale.set(3.3,5,1);group.add(sprite);
+    const light=new THREE.PointLight("#ff5b19",10,10,1.7);
+    light.position.set(200+x,.8,z);group.add(light);
+    fires.push({sprite,light,phase:fires.length*1.9});
+  }
+  return fires;
+}
+
+// One silhouette per world: tall urban spire, alpine beacon, island palms,
+// orbital ring, foundry stacks, and a desert arch. These landmark meshes are
+// intentionally low-poly and cheap; the cover remains in arenaMaps.js.
+function landmark(group, name, style) {
+  const material = (color, metalness = 0.05, roughness = 0.75) =>
+    new THREE.MeshStandardMaterial({ color, metalness, roughness });
+  const stone = material(style.hull), trim = material(style.trim, .38, .3);
+  const darkStone = material(style.deck), leaf = material(name === "arena" ? "#27856a" : "#4f726d");
+  const box = (x,y,z,w,h,d,mat,yaw=0) => {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
+    mesh.position.set(200+x,y,z); mesh.rotation.y=yaw; mesh.castShadow=true; mesh.receiveShadow=true; group.add(mesh); return mesh;
+  };
+  const cylinder = (x,y,z,r1,r2,h,mat,segments=8) => {
+    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,h,segments),mat);
+    mesh.position.set(200+x,y,z); mesh.castShadow=true; group.add(mesh); return mesh;
+  };
+  if (name === "nexus") {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(8.8,.18,8,56),trim);
+    ring.rotation.x=Math.PI/2; ring.position.set(200,11,0); group.add(ring);
+    for (const x of [-8.5,8.5]) for (const z of [-8.5,8.5]) {
+      cylinder(x,3,z,.2,.65,6,trim,6);
+      box(x,6,z,1.2,.2,1.2,darkStone);
+    }
+  } else if (name === "crossfire") {
+    // Split skyline with a suspended transit bridge crossing the long street.
+    for (const [x,z,h,w] of [[-15,-18,19,5],[15,-18,22,6],[-15,18,13,5],[2,18,18,6]]) {
+      box(x,h/2,z,w,h,w*.75,stone);
+      for (let y=2;y<h-1;y+=2.3) box(x,y,z+w*.38,w*.72,.14,.08,trim);
+      box(x,h+.22,z,w+.8,.45,w*.8,darkStone);
+    }
+    box(0,7,0,17,.55,1.3,trim);
+    for (let x=-8;x<=8;x+=2) cylinder(x,6.4,0,.035,.035,1.2,darkStone,5);
+  } else if (name === "pillars") {
+    // Alpine radar mast and a bright dish above the low station blocks.
+    cylinder(0,6,0,.55,.95,12,darkStone,6);
+    const dish = new THREE.Mesh(new THREE.SphereGeometry(2.2,12,7,0,Math.PI*2,0,Math.PI/2),trim);
+    dish.position.set(200,12.4,0); dish.rotation.x=Math.PI; group.add(dish);
+    cylinder(0,14.3,0,.08,.08,3,trim,6);
+  } else if (name === "arena") {
+    // Island navigation marker and four angular palms frame the central lagoon.
+    cylinder(0,2.1,0,.45,.78,4.2,darkStone,7);
+    const beacon = new THREE.Mesh(new THREE.OctahedronGeometry(1.25),trim);
+    beacon.position.set(200,4.8,0); group.add(beacon);
+    for (const [x,z,sign] of [[-18,-17,-1],[14,-18,1],[-16,17,-1],[17,17,1]]) {
+      cylinder(x,2.1,z,.19,.32,4.2,material("#725039"),6);
+      for (let i=0;i<5;i++) {
+        const frond = new THREE.Mesh(new THREE.ConeGeometry(.42,4.2,5),leaf);
+        frond.position.set(200+x+sign*(i-2)*.66,4.3+(i%2)*.13,z+(i-2)*.25);
+        frond.rotation.z=sign*(.65+Math.abs(i-2)*.13); frond.rotation.x=(i-2)*.12; group.add(frond);
+      }
+    }
+  } else if (name === "foundry") {
+    for (const [x,z,h] of [[-16,-19,15],[16,-19,20],[-16,19,19],[16,19,13]]) {
+      cylinder(x,h/2,z,1,1.8,h,darkStone,8);
+      cylinder(x,h*.72,z,1.84,1.84,.42,trim,8);
+      cylinder(x,h*.87,z,.12,.12,h*.24,stone,6);
+      box(x,h*.5,z,2.5,.22,2.5,trim);
+    }
+    box(0,5,0,15,.8,1.2,darkStone);
+    for (let x=-6;x<=6;x+=3) cylinder(x,6,0,.12,.12,2,trim,5);
+  } else if (name === "relay") {
+    // Orbital cargo gantry and a broad traffic halo above the station.
+    const halo=new THREE.Mesh(new THREE.TorusGeometry(10,.24,8,56),trim);
+    halo.rotation.x=Math.PI/2;halo.position.set(200,13,0);group.add(halo);
+    for (const x of [-14,14]) {
+      cylinder(x,6,0,.35,.8,12,darkStone,6);
+      box(x,12,0,5,.7,3,trim);
+      box(x,8,-8,8,2.8,4,stone,.08*x);
+      box(x,8,8,8,2.8,4,darkStone,-.08*x);
+    }
+    box(0,5,0,24,.5,2,trim);
+  } else if (name === "frontline") {
+    // Sandbag command post with a raised watch platform and signal flags.
+    for (const x of [-12,-9,-6,6,9,12]) {
+      const bag=new THREE.Mesh(new THREE.SphereGeometry(.72,8,6),darkStone);
+      bag.scale.set(1.4,.65,.72);bag.position.set(200+x,.55,3);group.add(bag);
+      const upper=new THREE.Mesh(new THREE.SphereGeometry(.68,8,6),stone);
+      upper.scale.set(1.4,.65,.72);upper.position.set(200+x+.5,1.45,3);group.add(upper);
+    }
+    box(0,3.2,3,15,.45,1.1,darkStone);
+    box(-9,4,3,1,6,1,stone);box(9,4,3,1,6,1,stone);
+    box(0,7,3,19,.5,1.5,trim);
+    for (const x of [-10,10]) {
+      box(x,8,3,.08,4,.08,darkStone);
+      box(x+1,9.2,3,.9,.5,.06,trim,.08);
+    }
+  } else if (name === "canopy") {
+    // Dense low-poly canopy, broad jungle trunks and a camouflaged outpost.
+    const bark=material("#59452e"), foliage=material("#3e8a52");
+    for (const [x,z,h] of [[-24,-20,13],[24,-18,16],[-23,20,15],[24,20,12],[-5,-24,11],[17,3,14]]) {
+      cylinder(x,h/2,z,.55,.82,h,bark,7);
+      for (const y of [h*.72,h*.88]) {
+        const crown=new THREE.Mesh(new THREE.ConeGeometry(3.1,4.3,7),foliage);
+        crown.position.set(200+x,y,z);group.add(crown);
+      }
+      cylinder(x,h*.66,z,.1,.1,4,trim,5);
+    }
+    box(0,1.5,0,10,3,6,darkStone);
+    box(0,3.2,0,12,.55,8,stone);
+    box(0,2,3.1,3,2,.08,trim);
+  } else if (name === "dunes") {
+    // A broken sandstone arch provides a strong horizon shape without blocking play.
+    box(-7,4.5,0,2,9,4,stone,-.12); box(7,4.5,0,2,9,4,stone,.12);
+    box(0,9,0,15,2,4,stone);
+    box(-7,10.1,0,2.4,.3,4.5,trim,-.12); box(7,10.1,0,2.4,.3,4.5,trim,.12);
+    for (const [x,z] of [[-15,-13],[15,-13],[-15,13],[15,13]]) {
+      const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(1.7,0),darkStone);
+      rock.position.set(200+x,1,z); rock.scale.set(1.5,.7,1); group.add(rock);
+    }
+  } else {
+    // A distant collapsed bell tower anchors the burned village skyline.
+    box(-1,5,-23,3,10,3,darkStone);
+    box(-1,10.3,-23,4.4,.75,4.2,stone,-.09);
+    box(-2.1,5.2,-21.35,.32,4.4,.12,darkStone);
+    box(-1.9,2.9,-21.3,.3,4,.12,darkStone,.08);
+    box(1.4,4.6,-23,7,.5,1.2,stone,-.2);
+    box(3.4,3.1,-22.6,3.2,.4,1.1,darkStone,.44);
+  }
 }
 
 function core(group, style, name) {
@@ -488,6 +814,27 @@ export class ArenaStage {
     floor.receiveShadow = true;
     this.root.add(floor);
     structures(this.root, name, style);
+    landmark(this.root, name, style);
+    this.dirtBlasts = name === "ruins" ? buildDirtBlasts(this.root,style) : [];
+    if (name === "ruins") buildRuinsTrenches(this.root,style);
+    if (["pillars", "dunes", "foundry", "ruins", "frontline", "canopy"].includes(name)) {
+      const rng = sequence(731 + name.length);
+      const count = name === "pillars" ? 240 : name === "ruins" ? 150 : name === "canopy" ? 90 : 120;
+      const positions = new Float32Array(count * 3);
+      for (let i=0;i<count;i++) {
+        positions[i*3] = 200 + (rng()-.5)*52;
+        positions[i*3+1] = .8 + rng()*17;
+        positions[i*3+2] = (rng()-.5)*52;
+      }
+      const geo = new THREE.BufferGeometry(); geo.setAttribute("position",new THREE.BufferAttribute(positions,3));
+      const points = new THREE.Points(geo,new THREE.PointsMaterial({
+        color: name === "pillars" ? "#ecf8ff" : name === "dunes" ? "#ffd59a" : name === "ruins" ? "#786e68" : name === "canopy" ? "#d4e79b" : name === "frontline" ? "#b8946e" : "#ff874a",
+        size: name === "foundry" ? .13 : .09, transparent:true, opacity:name === "ruins" ? .3 : name === "frontline" ? .32 : .66,
+        depthWrite:false, sizeAttenuation:true,
+      }));
+      points.userData.weather=name; this.root.add(points); this.weather=points;
+    } else this.weather=null;
+    this.fires = name === "ruins" ? buildRuinsFire(this.root) : [];
     this.core = ["nexus", "pillars"].includes(name) && core(this.root, style, name);
     const light = new THREE.PointLight(style.trim, 68, 26, 1.5);
     light.position.set(200, 6.5, 0);
@@ -524,9 +871,48 @@ export class ArenaStage {
     sun.intensity = this.previous.intensity;
     this.root.visible = false;
   }
+  floorHeightAt(x,z) {
+    if (this.name !== "ruins") return 0;
+    const scale=this.mapScale || 1;
+    return houseFloorHeight("ruins",200+(x-200)/scale,z/scale)*scale;
+  }
   tick(dt) {
     if (!this.root.visible) return;
     this.sky.time.value += dt;
+    if (this.weather) {
+      const attr=this.weather.geometry.attributes.position;
+      const fall=this.weather.userData.weather === "pillars" ? 3.5 : this.weather.userData.weather === "foundry" ? 2.1 : this.weather.userData.weather === "ruins" ? .42 : this.weather.userData.weather === "canopy" ? .24 : 1.1;
+      for (let i=0;i<attr.count;i++) {
+        const y=(attr.getY(i)-dt*fall+18)%18;
+        attr.setY(i,y<0?y+18:y);
+        if (["dunes","frontline"].includes(this.weather.userData.weather)) attr.setX(i,200+((attr.getX(i)-200+dt*1.8+26)%52)-26);
+        if (this.weather.userData.weather === "canopy") attr.setZ(i,((attr.getZ(i)+dt*.45+26)%52)-26);
+      }
+      attr.needsUpdate=true;
+    }
+    for (const fire of this.fires || []) {
+      const flicker=1+Math.sin(this.sky.time.value*11+fire.phase)*.11+
+        Math.sin(this.sky.time.value*19+fire.phase)*.055;
+      fire.sprite.scale.set(3.3*flicker,5*flicker,1);
+      fire.sprite.material.opacity=.78+Math.sin(this.sky.time.value*8+fire.phase)*.12;
+      fire.light.intensity=7.5+Math.sin(this.sky.time.value*17+fire.phase)*2.2;
+    }
+    for (const blast of this.dirtBlasts || []) {
+      const phase=(this.sky.time.value*.31+blast.phase)%1;
+      const envelope=phase<.2?phase/.2:Math.max(0,(.38-phase)/.18);
+      blast.sprite.visible=envelope>.01;
+      blast.sprite.position.y=.9+envelope*2.8;
+      blast.sprite.scale.set(2+envelope*7,1.5+envelope*4,1);
+      blast.sprite.material.opacity=envelope*.72;
+      blast.dirt.visible=envelope>.01;
+      blast.dirt.material.opacity=envelope*.95;
+      const attr=blast.dirt.geometry.attributes.position;
+      for (let i=0;i<attr.count;i++) {
+        const angle=i*2.399;
+        attr.setXYZ(i,Math.cos(angle)*(.25+envelope*2.6),.15+envelope*(1.2+(i%4)*.48),Math.sin(angle)*(.25+envelope*2.6));
+      }
+      attr.needsUpdate=true;
+    }
     if (this.core) {
       this.core.rotation.y += dt*.53;
       this.core.rotation.z = Math.sin(this.sky.time.value * .75) * .18;

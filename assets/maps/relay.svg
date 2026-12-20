@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 420">
+<defs><linearGradient id="s" y2="1"><stop stop-color="#101a42"/><stop offset="1" stop-color="#477aa4"/></linearGradient></defs>
+<rect width="960" height="420" fill="url(#s)"/><circle cx="750" cy="93" r="50" fill="#bedfff" opacity=".8"/><path d="M0 310h960v110H0" fill="#26364a"/>
+<g fill="#425c7a" stroke="#91dfff" stroke-width="5"><path d="M96 293V147l88-54 72 54v146zm537 0V119l101-64 89 64v174zM368 296V184l112-76 114 76v112z"/></g>
+<g fill="none" stroke="#67e7ff" stroke-width="8"><path d="M128 176h98m-98 32h98m-98 32h98m555-89h76m-76 32h76m-76 32h76"/><ellipse cx="482" cy="315" rx="230" ry="39"/><path d="M249 315h470"/></g>
+<g fill="#e3a8ff"><circle cx="190" cy="142" r="7"/><circle cx="680" cy="113" r="7"/><circle cx="480" cy="168" r="7"/></g>
+<text x="38" y="48" fill="#e4f6ff" font-family="Arial" font-size="23" font-weight="700" letter-spacing="5">FARPOINT / ORBITAL SHIPYARD</text></svg>

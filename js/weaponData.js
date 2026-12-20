@@ -56,6 +56,13 @@ const specs = [
     ][i],
   ]),
 ];
+// Extra primary weapons sit between the original primary and sidearm records.
+specs.splice(13, 0,
+  [21, 36, 900, 2, 0.018, 0.014, "coil"],
+  [105, 4, 55, 3, 0.09, 0.018, "cannon"],
+  [13, 8, 120, 2.4, 0.08, 0.07, "shotgun"],
+  [23, 90, 750, 4, 0.035, 0.025, "heavy"],
+);
 export const weaponData = Object.entries(weapons)
   .flatMap(([type, names]) => names.map((name) => ({ name, type })))
   .map((w, i) => {
@@ -79,8 +86,11 @@ export const weaponData = Object.entries(weapons)
         "Machine Pistol",
         "Twin Blasters",
         "Burst Sidearm",
+        "Pulse SMG",
+        "Plasma LMG",
       ].includes(w.name),
-      pellets: w.name === "Double Barrel" ? 8 : 1,
+      pellets: w.name === "Double Barrel" ? 8 : w.name === "Arc Shotgun" ? 9 : 1,
+      explosionRadius: w.name === "Bunker Buster" ? 7 : 0,
       range:
         w.type === "melee" || w.name === "Void Dagger"
           ? w.name === "Energy Whip"

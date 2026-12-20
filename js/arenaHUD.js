@@ -8,10 +8,17 @@ function drawMap(game, s) {
   const canvas = $("#radar");
   if (!canvas.clientWidth) return;
   const ctx = canvas.getContext("2d");
-  const scale = canvas.width / 56;
   const { arena, position, yaw } = game;
-  ctx.setTransform(scale, 0, 0, scale, -172 * scale, 28 * scale);
-  ctx.clearRect(172, -28, 56, 56);
+  const extent=28*(arena.mapScale || 1);
+  const minX=200-extent,maxX=200+extent,minZ=-extent,maxZ=extent;
+  const padding=14;
+  const scale=Math.min((canvas.width-padding*2)/(maxX-minX),(canvas.height-padding*2)/(maxZ-minZ));
+  const offsetX=(canvas.width-(maxX-minX)*scale)/2-minX*scale;
+  const offsetY=(canvas.height-(maxZ-minZ)*scale)/2-minZ*scale;
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  ctx.fillStyle="#07101de8";ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.setTransform(scale,0,0,scale,offsetX,offsetY);
   function circle(p, r, color, border) {
     ctx.beginPath();
     ctx.arc(p.x, p.z, r, 0, Math.PI * 2);
@@ -24,10 +31,15 @@ function drawMap(game, s) {
     }
   }
   ctx.fillStyle = "#c2d2e710";
-  for (let i = -24; i <= 24; i += 8) {
-    ctx.fillRect(200+i, -28, .27, 56);
-    ctx.fillRect(172, i, 56, .27);
+  const gridStep=Math.max(5,Math.ceil(Math.max(maxX-minX,maxZ-minZ)/8/5)*5);
+  for (let x=Math.ceil(minX/gridStep)*gridStep;x<=maxX;x+=gridStep) {
+    ctx.fillRect(x,minZ,.1,maxZ-minZ);
   }
+  for (let z=Math.ceil(minZ/gridStep)*gridStep;z<=maxZ;z+=gridStep) {
+    ctx.fillRect(minX,z,maxX-minX,.1);
+  }
+  ctx.strokeStyle="#b8c8d54d";ctx.lineWidth=.22;
+  ctx.strokeRect(minX,minZ,maxX-minX,maxZ-minZ);
   for (const o of arena.obstacles()) {
     ctx.fillStyle = o.expires ? "#b590ff" : "#718296";
     ctx.fillRect(o.x - o.w, o.z - o.d, 2 * o.w, 2 * o.d);

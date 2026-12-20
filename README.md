@@ -19,7 +19,7 @@ Progress is stored in your browser. A file opened directly, a local server and a
 
 ## Start a match
 
-Select **Play vs Bots**, then choose the mode, map, difficulty and loadout. The six previews show in-game views of Nexus Grid, Crossfire, Pillars, Whiteout, Foundry and Dunes. Recruit, Operative and Veteran change bot reactions, movement and aim.
+Select **Play vs Bots**, then choose the mode, map, difficulty and loadout. Ten arenas span futuristic battlefields and Earth warzones, including an orbital hub, modern city, arctic outpost, tropical island, weapons foundry, desert ruins, burned village, orbital shipyard, frontline and jungle outpost. The radar fits the full active map. Ruins is a larger dirt battlefield with trenches, timed dirt blasts and three enterable apartment shells with climbable upper floors and animated fire. New primary weapons include the Pulse SMG, Bunker Buster, Arc Shotgun and Plasma LMG. Recruit, Operative and Veteran change bot reactions, movement and aim.
 
 | Mode | Win condition |
 | --- | --- |

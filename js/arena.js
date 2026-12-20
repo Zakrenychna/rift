@@ -75,6 +75,9 @@ export class BotArena {
       ...this.dynamicObstacles,
     ];
   }
+  floorHeightAt(x,z) {
+    return this.map === "ruins" ? this.stage.floorHeightAt(x,z) : 0;
+  }
   buildPickups() {
     this.pickups = [
       { x: 178, z: -20, type: "health", color: "#54ffd0" },
@@ -301,7 +304,10 @@ export class BotArena {
     this.bots = this.botPool.filter((b) =>
       b.team === 0 ? b.id < this.teamSize - 1 : b.id < 4 + this.teamSize,
     );
-    this.mapScale = this.teamSize < 3 ? 0.8 : this.teamSize > 3 ? 1.22 : 1;
+    // Give every arena more room while keeping the team size adjustment.
+    this.mapScale = (arenaMaps[this.map].largeScale || 1.3) *
+      (this.teamSize < 3 ? 0.8 : this.teamSize > 3 ? 1.22 : 1);
+    this.stage.mapScale = this.mapScale;
     this.stage.root.scale.setScalar(this.mapScale);
     this.stage.root.position.x = 200 * (1 - this.mapScale);
     this.stage.show(this.map);
@@ -545,6 +551,27 @@ export class BotArena {
     const killed = this.hurt(bot, damage, this.player);
     return { applied: damage, killed };
   }
+  applyBlast(point,cfg) {
+    const radius=cfg.explosionRadius;
+    for (const bot of this.bots) {
+      if (!bot.active || !bot.team) continue;
+      const dx=bot.position.x-point.x,dz=bot.position.z-point.z;
+      const d=Math.hypot(dx,dz);
+      if (d>radius) continue;
+      const strength=1-d/radius;
+      this.hurt(bot,cfg.damage*.62*strength,this.player);
+      bot.knockback={x:(dx/(d||1))*11*strength,z:(dz/(d||1))*11*strength,force:1};
+    }
+    const dx=this.world.position.x-point.x,dz=this.world.position.z-point.z;
+    const d=Math.hypot(dx,dz);
+    if (d<radius) {
+      const strength=1-d/radius;
+      this.world.velocity.x+=(dx/(d||1))*10*strength;
+      this.world.velocity.z+=(dz/(d||1))*10*strength;
+      this.world.velocityY=Math.max(this.world.velocityY,4.5*strength);
+      this.world.onGround=false;
+    }
+  }
   hurt(actor, damage, attacker) {
     if (!this.active || this.finished || this.roundResetAt ||
         !actor.active || actor.team === attacker.team)
@@ -764,6 +791,13 @@ export class BotArena {
       z: Math.max(this.navigator.bounds[2], Math.min(this.navigator.bounds[3], goal.z)),
     };
     const nav = this.navigator;
+    if (bot.knockback) {
+      const k=bot.knockback;
+      const nx=bot.position.x+k.x*k.force*dt,nz=bot.position.z+k.z*k.force*dt;
+      if (nav.clear(bot.position,{x:nx,z:nz})) bot.position.set(nx,bot.position.y,nz);
+      k.force*=Math.exp(-5*dt);
+      if (k.force<.08) bot.knockback=null;
+    }
     if (this.time >= bot.nextPath || !bot.routeGoal || distance(dest, bot.routeGoal) > 5) {
       bot.path = nav.clear(bot.position, dest)
         ? [dest]

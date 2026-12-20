@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 
-test("all thirty map and rule combinations finish once with a single local player", async ({ page }) => {
+test("all map and rule combinations finish once with a single local player", async ({ page }) => {
   test.setTimeout(120000);
   await page.goto("/");
   await page.locator("#play-bots").click();
@@ -33,8 +33,10 @@ test("all thirty map and rule combinations finish once with a single local playe
         for (let tick = 0; tick < 10 * arena.limit + 5 && !arena.finished; tick++) {
           game.elapsed += .1;
           game.update(.1);
+          const bounds=arena.bounds;
           if (arena.bots.some(({position:p}) => !Number.isFinite(p.x + p.z) ||
-              p.x < 174 || p.x > 226 || Math.abs(p.z) > 26)) throw Error("Bot out of bounds on " + map);
+              p.x < bounds[0] || p.x > bounds[1] || p.z < bounds[2] || p.z > bounds[3]))
+            throw Error("Bot out of bounds on " + map);
         }
         if (!arena.finished || finished.length !== 1)
           throw Error("Match did not finish naturally " + mode + " " + map);
@@ -51,6 +53,6 @@ test("all thirty map and rule combinations finish once with a single local playe
     }
     return results;
   });
-  expect(results).toHaveLength(30);
+  expect(results).toHaveLength(50);
   await test.info().attach("arena simulation", {body: JSON.stringify(results, null, 2), contentType:"application/json"});
 });

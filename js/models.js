@@ -316,6 +316,24 @@ export function buildWeapon(name, skin) {
         arm.rotation.y = side * 0.5;
       }
     }
+    if (cfg.name === "Pulse SMG") {
+      box(0,.24,-.52,.12,.09,.45,glow);
+      cylinder(-.2,.02,-.46,.06,.45,black);cylinder(.2,.02,-.46,.06,.45,black);
+    } else if (cfg.name === "Bunker Buster") {
+      cylinder(0,.02,-1.02,.16,.8,black);
+      ring(0,.02,-1.34,.17,glow);
+      box(0,-.12,.15,.26,.35,.38,glow);
+    } else if (cfg.name === "Arc Shotgun") {
+      for (const side of [-1,0,1]) {
+        cylinder(side*.13,.035,-.87,.065,.8,black);
+        ring(side*.13,.035,-1.28,.072,glow);
+      }
+      box(0,.27,-.64,.42,.08,.28,glow);
+    } else if (cfg.name === "Plasma LMG") {
+      cylinder(0,-.28,-.42,.24,.48,black);
+      ring(0,-.28,-.67,.25,glow);
+      box(0,.28,-.54,.42,.1,.52,black);
+    }
   }
   // Distinct seeded geometry is attached to shared model families, independent of weapon stats.
   if (skin) {

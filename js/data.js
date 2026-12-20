@@ -13,6 +13,10 @@ export const weapons = {
     "Photon Rifle",
     "Arc Carbine",
     "Shard Launcher",
+    "Pulse SMG",
+    "Bunker Buster",
+    "Arc Shotgun",
+    "Plasma LMG",
   ],
   secondary: [
     "Magnum",
@@ -417,6 +421,12 @@ export const collections = [
       "A forbidden signal. Fractured armor and unstable digital fragments.",
   },
 ];
+Object.assign(weaponSkins, {
+  "Pulse SMG": ["Quickdraw Circuit", "Night Runner", "Ion Rush"],
+  "Bunker Buster": ["Siege Engine", "Breach Protocol", "Earthshaker"],
+  "Arc Shotgun": ["Storm Door", "Chain Reaction", "Blue Thunder"],
+  "Plasma LMG": ["Heavy Current", "Foundry Core", "Overpressure"],
+});
 const categoryOf = (weapon) =>
   Object.keys(weapons).find((k) => weapons[k].includes(weapon));
 const priceByRarity = [100, 250, 500, 800, 1200, 600, 900, 1800, 0];

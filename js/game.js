@@ -205,6 +205,7 @@ export class RiftWorld {
     this.medkitStarted = null;
     this.burstLeft = undefined;
     document.body.classList.toggle("pointer-locked", value);
+    document.body.classList.toggle("is-aiming", value && this.aiming);
     document.body.classList.toggle("drag-look", !!this.dragLook && value);
     this.events.lock?.(value);
   }
@@ -581,6 +582,10 @@ export class RiftWorld {
             cfg.damage * (h.object.userData.head ? 2 : 1),
             h.point,
           ) || hitAny;
+          if (cfg.explosionRadius && this.inArena) {
+            this.arena.applyBlast(h.point,cfg);
+            this.spriteFX.emit("burst",h.point,cfg.color,2.4,.48,{vy:1.2,gravity:-2,opacity:.9});
+          }
         }
       }
       const trail =
@@ -864,18 +869,25 @@ export class RiftWorld {
       };
       moveAxis("x", this.velocity.x * dt);
       moveAxis("z", this.velocity.z * dt);
-      this.velocityY -= 19 * dt;
-      this.position.y += this.velocityY * dt;
       this.height = THREE.MathUtils.damp(
         this.height,
         crouch || sliding ? 1 : 1.7,
         12,
         dt,
       );
-      if (this.position.y <= this.height) {
-        this.position.y = this.height;
+      const supportY = this.height + (this.inArena ? this.arena.floorHeightAt(this.position.x,this.position.z) : 0);
+      if (this.onGround && supportY >= this.position.y - 0.45) {
+        this.position.y = supportY;
         this.velocityY = 0;
-        this.onGround = true;
+      } else {
+        if (this.onGround) this.onGround = false;
+        this.velocityY -= 19 * dt;
+        this.position.y += this.velocityY * dt;
+        if (this.position.y <= supportY) {
+          this.position.y = supportY;
+          this.velocityY = 0;
+          this.onGround = true;
+        }
       }
       this.camera.position.copy(this.position);
       this.camera.rotation.set(this.pitch, this.yaw, sliding ? -0.045 : 0);
@@ -898,6 +910,7 @@ export class RiftWorld {
         6,
         dt,
       );
+      document.body.classList.toggle("is-aiming", this.aiming);
       this.camera.updateProjectionMatrix();
       if (this.held && !this.newPress && this.cfg.automatic) this.shoot();
     } else if (this.inArena && this.arena.player.active) {

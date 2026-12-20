@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 420">
+<defs><linearGradient id="s" y2="1"><stop stop-color="#247276"/><stop offset="1" stop-color="#a6c58b"/></linearGradient></defs>
+<rect width="960" height="420" fill="url(#s)"/><path d="M0 272Q200 245 390 283t330-8 240 8v137H0" fill="#625b3d"/>
+<g fill="#214d39"><circle cx="68" cy="80" r="92"/><circle cx="212" cy="74" r="88"/><circle cx="358" cy="92" r="99"/><circle cx="557" cy="76" r="102"/><circle cx="754" cy="86" r="97"/><circle cx="925" cy="66" r="107"/></g>
+<g fill="#39814d"><circle cx="85" cy="121" r="52"/><circle cx="277" cy="122" r="59"/><circle cx="484" cy="111" r="56"/><circle cx="688" cy="125" r="62"/><circle cx="880" cy="118" r="54"/></g>
+<path d="M0 330Q168 287 306 329t290-10 364 7" fill="none" stroke="#ad8a55" stroke-width="38"/><path d="M0 330Q168 287 306 329t290-10 364 7" fill="none" stroke="#d1b477" stroke-width="4"/>
+<g fill="#b6c775" stroke="#263e34" stroke-width="5"><path d="M338 285V201h18v84zm-30-83l38-49 38 49zm279 82v-99h18v99zm-31-97l40-52 40 52z"/></g>
+<g fill="#d5e7a2" opacity=".8"><circle cx="175" cy="240" r="5"/><circle cx="501" cy="251" r="4"/><circle cx="762" cy="230" r="5"/></g>
+<text x="38" y="48" fill="#f0f8d1" font-family="Arial" font-size="23" font-weight="700" letter-spacing="5">GREENLINE / JUNGLE OUTPOST</text></svg>
