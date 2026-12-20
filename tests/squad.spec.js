@@ -55,7 +55,11 @@ test("local squad orders, objective scoring, round resets and individual Arsenal
     a.player.hp = 90;
     a.time = a.roundEndsAt;
     a.update(0.01);
-    results.round = { first: pending.score, pending: pending.roundReset, protectedPlayer, reset, timeout: [...a.score] };
+    results.round = {
+      first: pending.score, pending: pending.roundReset, protectedPlayer, reset,
+      timeout: [...a.score], nextRound: a.roundNumber === 3 && a.roundResetAt === 0 &&
+        a.roundEndsAt > a.time && a.player.active && a.bots.every((bot) => bot.active),
+    };
 
     a.start({ mode: "arsenal" });
     a.time = 6;
@@ -79,7 +83,7 @@ test("local squad orders, objective scoring, round resets and individual Arsenal
     cyan: [1, 0], contested: true, switched: [1, 0], score: [1, 1], index: 1,
   });
   expect(result.round).toEqual({
-    first: [1, 0], pending: 3, protectedPlayer: true, reset: true, timeout: [1, 1],
+    first: [1, 0], pending: 3, protectedPlayer: true, reset: true, timeout: [1, 1], nextRound: true,
   });
   expect(result.arsenal).toEqual({ allyScore: [0, 0], score: [1, 1], upgraded: true, leader: true });
 });

@@ -191,8 +191,8 @@ function addUI() {
     "afterend",
     '<label class="practice-skins">TEST COSMETIC <select id="practice-skin"></select></label><div class="practice-tools"><button id="start-drill" class="card-button">START 60s ACCURACY DRILL</button><button id="reset-stats" class="card-button">RESET SESSION STATS</button></div>',
   );
-  $("#weapon-picker .picker-foot").textContent =
-    "Q / ESC CLOSE · R RELOAD · I INSPECT · CTRL CROUCH / SLIDE · TEST SKINS LEAVE OWNERSHIP UNCHANGED";
+  $("#weapon-picker .picker-foot").innerHTML =
+    '<div class="weapon-customizer"><label for="weapon-color">WEAPON COLOR</label><input id="weapon-color" type="color" aria-label="Weapon color"><button id="reset-weapon-color" class="card-button">RESET</button></div><span>Q / ESC CLOSE · R RELOAD · I INSPECT · CTRL CROUCH / SLIDE · TEST SKINS LEAVE OWNERSHIP UNCHANGED</span>';
   $("#artifact-thumb").src = iconRenderer.icon(
     skinById("Plasma AR:THE LAST ARTIFACT"),
   );
@@ -625,10 +625,19 @@ function updateWeaponHUD() {
     w.type === "melee" ? "∞" : String(game.ammo).padStart(2, "0");
 }
 function selectWeapon(name, skin) {
-  game.setWeapon(name, skin || skinById(state.equipped[name]));
+  game.setWeapon(name, skin || skinById(state.equipped[name]), state.weaponColors[name] || null);
   game.setCharm(state.charm);
   updateWeaponHUD();
   if (game.inRange) renderPracticeSkins();
+  renderWeaponColor();
+}
+function defaultWeaponColor(name) {
+  return name === "Butterfly Knife" ? "#b855ff" : weaponData.find((w) => w.name === name)?.color || "#65efff";
+}
+function renderWeaponColor() {
+  const input = $("#weapon-color");
+  if (!input) return;
+  input.value = state.weaponColors[game.weapon] || defaultWeaponColor(game.weapon);
 }
 function picker(type = game.cfg.type) {
   if (!game.inRange) return toast("The full armory is available in practice.");
@@ -636,6 +645,7 @@ function picker(type = game.cfg.type) {
   $("#weapon-picker").classList.remove("hidden");
   renderWeapons(type);
   renderPracticeSkins();
+  renderWeaponColor();
 }
 function renderWeapons(type) {
   $$(".picker-tabs button").forEach((b) =>
@@ -683,12 +693,14 @@ function renderStats() {
   $("#damage-count").textContent = Math.round(s.damage);
 }
 const modeNames = {
-  tdm: "Team Deathmatch", elimination: "Elimination",
+  tdm: "Team Deathmatch", elimination: "5-Round Elimination",
+  elimination7: "First to 7 Rounds",
   control: "Control Point", hardpoint: "Hardpoint", arsenal: "Arsenal",
 };
 const modeRules = {
   tdm: "Your squad wins with 15 eliminations. Respawn after 3 seconds.",
-  elimination: "Win 5 rounds. One life per round. After 45s the squad with more survivors wins, then total HP breaks ties.",
+  elimination: "Best of 5 rounds. Eliminate every player on the other team to win a round. First to 3 round wins takes the match.",
+  elimination7: "One life per round. Eliminate the whole other team to win a round. First to 7 round wins takes the match.",
   control: "Hold the center to score each second. A tie in the zone stops scoring. First to 60 wins.",
   hardpoint: "Hold the marked zone to reach 60 points. The zone moves every 20 seconds.",
   arsenal: "Race the leading enemy bot to 8 eliminations. Each elimination advances your weapon.",
@@ -704,7 +716,7 @@ function options(choices, selection) {
 function arenaSetup() {
   if (session) endSession();
   modal(`<div class="match-setup">
-    <p class="eyebrow">SINGLE PLAYER &nbsp; / &nbsp; 3v3</p>
+    <p class="eyebrow">SINGLE PLAYER &nbsp; / &nbsp; TEAM MATCH</p>
     <h3>PLAY VS BOTS</h3>
     <div class="match-config">
       <div class="arena-picker">
@@ -717,6 +729,7 @@ function arenaSetup() {
       </div>
       <div class="match-rules">
         <label>Game mode <select id="arena-mode">${options(modeNames, state.arenaMode)}</select></label>
+        <label>Team size <select id="arena-team-size">${[1,2,3,4,5].map((n) => `<option value="${n}" ${state.arenaTeamSize === n ? "selected" : ""}>${n}v${n}</option>`).join("")}</select></label>
         <p id="mode-rules"></p>
         <label>Bot difficulty <select id="bot-difficulty">${options({
           recruit: "Recruit", operative: "Operative", veteran: "Veteran",
@@ -732,10 +745,10 @@ function arenaSetup() {
     <div class="arsenal-kit" hidden>${weapons.primary.slice(0, 8).map((name, i) =>
       `<span>${i + 1} &nbsp; ${name}</span>`).join("")}</div>
     <div class="launch-row">
-      <p><strong class="cyan-team">You + 2 allied bots</strong> vs <strong class="ember-team">3 enemy bots</strong></p>
+      <p id="team-size-summary"><strong class="cyan-team">You + 2 allied bots</strong> vs <strong class="ember-team">3 enemy bots</strong></p>
       <button class="button primary" id="start-bot-match">START MATCH <b>→</b></button>
     </div></div>`);
-  const maps = $("#arena-map"), mode = $("#arena-mode");
+  const maps = $("#arena-map"), mode = $("#arena-mode"), teamSize = $("#arena-team-size");
   maps.onchange = () => {
     $("#map-thumb").src = assetUrl("maps/" + maps.value + ".webp");
     $("#map-thumb").alt = mapNames[maps.value] + " arena";
@@ -751,12 +764,18 @@ function arenaSetup() {
     $(".arena-loadout").hidden = mode.value === "arsenal";
     $(".arsenal-kit").hidden = mode.value !== "arsenal";
   };
+  teamSize.onchange = () => {
+    const n = Number(teamSize.value);
+    $("#team-size-summary").innerHTML = `<strong class="cyan-team">You${n > 1 ? ` + ${n - 1} allied bots` : ""}</strong> vs <strong class="ember-team">${n} enemy ${n === 1 ? "bot" : "bots"}</strong>`;
+  };
   maps.onchange();
   mode.onchange();
+  teamSize.onchange();
   $("#start-bot-match").onclick = () => {
     state.arenaMode = mode.value;
     state.botDifficulty = $("#bot-difficulty").value;
     state.arenaMap = maps.value;
+    state.arenaTeamSize = Number(teamSize.value);
     for (const category of Object.keys(weapons))
       state.loadout[category] = $("#arena-" + category).value;
     persist();
@@ -769,7 +788,7 @@ function startBotMatch() {
   session = true;
   drillEnd = 0;
   resetStats();
-  game.startArena({ difficulty: state.botDifficulty, map: state.arenaMap, mode: state.arenaMode });
+  game.startArena({ difficulty: state.botDifficulty, map: state.arenaMap, mode: state.arenaMode, teamSize: state.arenaTeamSize });
   selectWeapon(game.arena.mode === "arsenal" ? weapons.primary[0] : state.loadout.primary);
   document.body.classList.add("in-session", "in-arena");
   $("#game-hud").classList.remove("hidden");
@@ -1058,6 +1077,18 @@ function wire() {
   };
   $("#pause-armory").onclick = () => picker();
   $("#close-picker").onclick = closePicker;
+  $("#weapon-color").oninput = (e) => {
+    state.weaponColors[game.weapon] = e.target.value;
+    game.setWeaponColor(e.target.value);
+    persist(false);
+  };
+  $("#reset-weapon-color").onclick = () => {
+    delete state.weaponColors[game.weapon];
+    game.setWeaponColor(null);
+    renderWeaponColor();
+    persist();
+    toast("Default weapon color restored.");
+  };
   $$(".picker-tabs button").forEach(
     (b) => (b.onclick = () => renderWeapons(b.dataset.class)),
   );
@@ -1313,7 +1344,7 @@ try {
   game.masterInspect = state.milestones.includes("weapon");
   game.applySettings(state.settings);
   game.setCharm(state.charm);
-  game.setSkin(skinById(state.equipped[game.weapon]));
+  game.setWeapon(game.weapon, skinById(state.equipped[game.weapon]), state.weaponColors[game.weapon] || null);
   addUI();
   wire();
   setupTouch(game);

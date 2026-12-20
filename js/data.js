@@ -11,6 +11,8 @@ export const weapons = {
     "Rift Boomerang",
     "Singularity",
     "Photon Rifle",
+    "Arc Carbine",
+    "Shard Launcher",
   ],
   secondary: [
     "Magnum",
@@ -33,6 +35,7 @@ export const weapons = {
     "Crystal Lance",
     "Phase Blade",
     "Twin Hatchets",
+    "Butterfly Knife",
   ],
   utility: [
     "Decoy",

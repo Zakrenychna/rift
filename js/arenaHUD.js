@@ -89,9 +89,10 @@ function objectiveStatus(s, game) {
     const rotation = p.rotatesIn ? " · Moves in " + Math.ceil(p.rotatesIn) + "s" : "";
     return label + (distance <= 5 ? " · In zone" : " · " + distance + "m") + rotation;
   }
-  if (s.mode === "elimination") {
+  if (s.mode === "elimination" || s.mode === "elimination7") {
     const live = (team) => s.bots.filter((b) => b.active && b.team === team).length;
-    return `Alive ${live(0) + Number(!s.dead)} vs ${live(1)} · Round ${clock(s.roundRemaining)}`;
+    const rounds = s.mode === "elimination7" ? `Round ${s.roundNumber} · first to 7` : `Round ${s.roundNumber}/5`;
+    return `Alive ${live(0) + Number(!s.dead)} vs ${live(1)} · ${rounds} · ${clock(s.roundRemaining)}`;
   }
   if (s.mode === "arsenal") return "Stage " + Math.min(s.kills + 1, s.target) + " / " + s.target;
   return "";
@@ -132,9 +133,10 @@ export function drawArenaHUD(game, modeName) {
   const message = $("#arena-death");
   message.hidden = !(s.warmup > 0 || s.dead || s.roundReset > 0) || s.finished;
   if (!message.hidden) {
-    const [label, count, hint] = s.warmup > 0 ? ["Get ready", s.warmup, "You + 2 bots  /  3 enemy bots"] :
-      s.roundReset > 0 ? [["Round won", "Round lost"][s.roundWinner] || "Draw", s.roundReset, "Next round"] :
-      s.mode === "elimination" ? ["Eliminated", null, "Waiting for your squad · " + clock(s.roundRemaining)] :
+    const teamDescription = `You${s.teamSize > 1 ? ` + ${s.teamSize - 1} allied bots` : ""} / ${s.teamSize} enemy ${s.teamSize === 1 ? "bot" : "bots"}`;
+    const [label, count, hint] = s.warmup > 0 ? ["Get ready", s.warmup, teamDescription] :
+      s.roundReset > 0 ? [["Round won", "Round lost"][s.roundWinner] || "Draw", s.roundReset, `Round ${s.roundNumber}/5 next`] :
+      ["elimination", "elimination7"].includes(s.mode) ? ["Eliminated", null, "Waiting for your squad · " + clock(s.roundRemaining)] :
       ["Eliminated", s.respawn, "Respawning"];
     setMarkup("#arena-death", `<small>${label}</small><b>${count === null ? "" : Math.ceil(count)}</b><p>${hint}</p>`);
   }
@@ -143,7 +145,7 @@ export function drawArenaHUD(game, modeName) {
     const row = (b) => `<div class="scoreboard-row">
       <b class="${b.team ? "ember-team" : "cyan-team"}">${b.name} <small>${b.role}</small></b>
       <span>${b.kills} K / ${b.deaths} D</span>
-      <small>${b.active ? Math.ceil(b.hp) + " HP · " + b.state : s.mode === "elimination" ? "OUT" : "RESPAWNING"}</small></div>`;
+      <small>${b.active ? Math.ceil(b.hp) + " HP · " + b.state : ["elimination", "elimination7"].includes(s.mode) ? "OUT" : "RESPAWNING"}</small></div>`;
     const player = { name:"YOU", role:"human", kills:s.kills, deaths:s.deaths, hp, state:game.weapon, active:!s.dead };
     setMarkup("#arena-board", `<p class="eyebrow">SINGLE PLAYER / 5 BOTS / ${game.arena.skill.toUpperCase()}</p>
       <h3>${modeName}</h3>${[player, ...s.bots].map(row).join("")}`);

@@ -52,6 +52,7 @@ export class RiftWorld {
     this.matchAmmo = {};
     this.sound = new Sound();
     this.lastShot = 0;
+    this.knifeParticleAt = 0;
     this.recoil = 0;
     this.reloadEnd = 0;
     this.inspectEnd = 0;
@@ -308,7 +309,7 @@ export class RiftWorld {
   combatTargets() {
     return this.inArena ? this.arena.targets() : this.targets;
   }
-  setWeapon(name, skin) {
+  setWeapon(name, skin, color = null) {
     if (this.inArena && this.cfg) this.matchAmmo[this.weapon] = this.ammo;
     this.cfg = getWeapon(name);
     this.weapon = this.cfg.name;
@@ -318,6 +319,30 @@ export class RiftWorld {
       disposeModel(this.gun);
     }
     this.gun = buildWeapon(this.weapon, skin);
+    this.gun.userData.drawStart = this.elapsed;
+    for (const material of this.gun.userData.materials) {
+      material.userData.weaponBaseColor = material.color.clone();
+      if (material.emissive) material.userData.weaponBaseEmissive = material.emissive.clone();
+    }
+    this.setWeaponColor(color);
+    if (this.weapon === "Butterfly Knife") {
+      const violet = "#c56bff";
+      const point = this.position.clone().add(
+        new THREE.Vector3(0, -0.15, -0.7).applyQuaternion(this.camera.quaternion),
+      );
+      for (let i = 0; i < 5; i++) {
+        const angle = (i / 5) * Math.PI * 2;
+        this.spriteFX.emit("spark", point, violet, 0.12, 0.32, {
+          vx: Math.cos(angle) * 1.4,
+          vy: 0.45 + Math.sin(angle) * 0.8,
+          vz: Math.sin(angle) * 1.4,
+          grow: 0.25,
+          spin: 5,
+        });
+      }
+      this.spriteFX.emit("halo", point, violet, 0.24, 0.4, { grow: 3, opacity: 0.75 });
+      this.events.message?.("Butterfly Knife · +20% movement speed");
+    }
     // Keep the foreground readable in the shadowed half of each arena.
     for (const material of this.gun.userData.materials)
       material.metalness = Math.min(.4, material.metalness);
@@ -337,6 +362,21 @@ export class RiftWorld {
     this.addHands();
     this.setCharm(this.charm);
     this.events.ammo?.(this.ammo, false);
+  }
+  setWeaponColor(color) {
+    this.weaponColor = typeof color === "string" && /^#[0-9a-f]{6}$/i.test(color) ? color : null;
+    if (!this.gun?.userData.materials) return;
+    const tint = this.weaponColor ? new THREE.Color(this.weaponColor) : null;
+    this.gun.userData.materials.forEach((material, index) => {
+      const base = material.userData.weaponBaseColor;
+      if (!base) return;
+      if (index === 2) material.color.copy(base);
+      else material.color.copy(tint ? base.clone().lerp(tint, index === 1 || index >= 4 ? 0.92 : 0.58) : base);
+      if (material.emissive && material.userData.weaponBaseEmissive)
+        material.emissive.copy(tint && (index === 1 || index >= 4)
+          ? material.userData.weaponBaseEmissive.clone().lerp(tint, 0.95)
+          : material.userData.weaponBaseEmissive);
+    });
   }
   addHands() {
     const glove = new THREE.MeshStandardMaterial({
@@ -399,7 +439,7 @@ export class RiftWorld {
     this.gun.add(charm);
   }
   setSkin(skin) {
-    this.setWeapon(this.weapon, skin);
+    this.setWeapon(this.weapon, skin, this.weaponColor);
   }
   inspect() {
     if (this.reloadEnd) return;
@@ -625,6 +665,13 @@ export class RiftWorld {
     const cfg = this.cfg,
       dir = new THREE.Vector3(0, 0, -1).applyQuaternion(this.camera.quaternion);
     const point = this.position.clone().addScaledVector(dir, 5);
+    // Keep deployed fields inside the playable floor even when the aim ray
+    // points through or over a boundary wall.
+    const bounds = this.inArena ? this.arena.bounds : this.inRange
+      ? [71, 129, -29, 29]
+      : [-43, 43, -34, 34];
+    point.x = THREE.MathUtils.clamp(point.x, bounds[0] + 2.5, bounds[1] - 2.5);
+    point.z = THREE.MathUtils.clamp(point.z, bounds[2] + 2.5, bounds[3] - 2.5);
     point.y = 1;
     const model = cfg.model;
     let geo = new THREE.SphereGeometry(2, 20, 12),
@@ -749,13 +796,6 @@ export class RiftWorld {
     return (
       !this.colliders.some(
         (b) => Math.abs(x - b.x) < b.w && Math.abs(z - b.z) < b.d,
-      ) &&
-      !(
-        this.inArena &&
-        this.arena.bots.some(
-          (b) =>
-            b.active && Math.hypot(x - b.position.x, z - b.position.z) < 0.65,
-        )
       )
     );
   }
@@ -764,6 +804,18 @@ export class RiftWorld {
   }
   update(dt) {
     const t = this.elapsed;
+    // Recover cleanly if a collision or teleport ever leaves the player past
+    // the arena edge; otherwise subsequent movement checks can trap them out.
+    const playBounds = this.inArena ? this.arena.bounds : this.inRange
+      ? [71, 129, -29, 29]
+      : [-43, 43, -34, 34];
+    const safeX = THREE.MathUtils.clamp(this.position.x, playBounds[0] + 0.75, playBounds[1] - 0.75);
+    const safeZ = THREE.MathUtils.clamp(this.position.z, playBounds[2] + 0.75, playBounds[3] - 0.75);
+    if (safeX !== this.position.x || safeZ !== this.position.z) {
+      this.position.x = safeX;
+      this.position.z = safeZ;
+      this.velocity.set(0, 0, 0);
+    }
     if (this.locked && this.dragLook) {
       const turn = dt * 2.2 * this.sensitivity;
       this.yaw += ((this.keys.ArrowLeft ? 1 : 0) - (this.keys.ArrowRight ? 1 : 0)) * turn;
@@ -772,7 +824,7 @@ export class RiftWorld {
     }
     if (
       this.locked &&
-      this.canAct() && (!this.inArena || this.arena.time >= this.arena.warmup)
+      (this.canAct() || (this.inArena && this.arena.player.active && this.arena.roundResetAt))
     ) {
       this.playTime += dt;
       const moving = !!(
@@ -787,7 +839,8 @@ export class RiftWorld {
           (field) => field.type === "time" && field.team === 1 && Math.hypot(this.position.x - field.point.x, this.position.z - field.point.z) < 6,
         ),
         sliding = t < this.slideEnd,
-        speed = (sliding ? 13 : crouch ? 2.8 : sprint ? 9 : 5.5) * (slowed ? 0.4 : 1);
+        weaponBoost = this.weapon === "Butterfly Knife" ? 1.2 : 1,
+        speed = (sliding ? 13 : crouch ? 2.8 : sprint ? 9 : 5.5) * weaponBoost * (slowed ? 0.4 : 1);
       const input = new THREE.Vector3(
         (this.keys.KeyD ? 1 : 0) - (this.keys.KeyA ? 1 : 0),
         0,
@@ -826,6 +879,19 @@ export class RiftWorld {
       }
       this.camera.position.copy(this.position);
       this.camera.rotation.set(this.pitch, this.yaw, sliding ? -0.045 : 0);
+      if (this.weapon === "Butterfly Knife" && t >= this.knifeParticleAt) {
+        this.camera.updateMatrixWorld();
+        const trailPoint = new THREE.Vector3(0.3, -0.48, -0.92).applyMatrix4(this.camera.matrixWorld);
+        this.spriteFX.emit(moving ? "wisp" : "spark", trailPoint, "#c56bff", moving ? 0.14 : 0.08, moving ? 0.48 : 0.24, {
+          vx: moving ? -this.velocity.x * 0.12 : 0,
+          vy: moving ? 0.28 : 0.08,
+          vz: moving ? -this.velocity.z * 0.12 : 0,
+          grow: 0.25,
+          spin: moving ? 2.5 : 4,
+          opacity: 0.8,
+        });
+        this.knifeParticleAt = t + (moving ? 0.075 : 0.22);
+      }
       this.camera.fov = THREE.MathUtils.damp(
         this.camera.fov,
         this.aiming ? this.fov * 2 / 3 : this.fov + (sprint && moving ? 8 : 0),

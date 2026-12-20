@@ -156,7 +156,7 @@ body:has(#use-prompt:empty) #touch-controls[data-mode="range"] [data-touch="use"
   .touch-enabled .session-pause p { margin: 4px }
   .touch-enabled .weapon-picker { inset: 3%; padding: 14px }
   .touch-enabled .picker-head h2 { font-size: 24px }
-  .touch-enabled .picker-foot, .touch-enabled .picker-head p { display: none }
+  .touch-enabled .picker-foot > span, .touch-enabled .picker-head p { display: none }
   .touch-enabled #arena-board { max-width: 65vw; padding: 12px }
   .touch-enabled #arena-board h3 { font-size: 22px; margin-bottom: 5px }
   .touch-enabled .scoreboard-row { padding: 5px 0 }

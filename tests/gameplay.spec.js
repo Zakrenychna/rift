@@ -41,7 +41,8 @@ test("weapon firing roster, collision, sliding, cosmetics and pause invariants",
     const sameStats = stats === JSON.stringify(game.cfg);
     return { results, blocked, clear, sameStats };
   });
-  expect(results.results).toHaveLength(41);
+  expect(results.results).toHaveLength(44);
+  expect(results.results.some((weapon) => weapon.name === "Butterfly Knife")).toBe(true);
   for (const r of results.results) {
     expect(r.fired, r.name).toBe(true);
     expect(r.ammo, r.name).toBe(r.type === "melee" ? r.mag : r.mag - 1);

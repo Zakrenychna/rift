@@ -13,6 +13,7 @@ export const freshSave = () => ({
   owned: [],
   duplicates: {},
   equipped: {},
+  weaponColors: {},
   claimed: [],
   premium: false,
   name: "PLAYER ONE",
@@ -38,6 +39,7 @@ export const freshSave = () => ({
   botDifficulty: "operative",
   arenaMap: "nexus",
   arenaMode: "tdm",
+  arenaTeamSize: 3,
 });
 const number = (v, def = 0) =>
   Number.isFinite(v) && v >= 0 ? Math.min(Math.floor(v), 1e9) : def;
@@ -60,8 +62,10 @@ export function validateSave(input) {
     d.botDifficulty = input.botDifficulty;
   if (["nexus", "crossfire", "pillars", "arena", "foundry", "dunes"].includes(input.arenaMap))
     d.arenaMap = input.arenaMap;
-  if (["tdm", "elimination", "control", "hardpoint", "arsenal"].includes(input.arenaMode))
+  if (["tdm", "elimination", "elimination7", "control", "hardpoint", "arsenal"].includes(input.arenaMode))
     d.arenaMode = input.arenaMode;
+  if ([1, 2, 3, 4, 5].includes(Number(input.arenaTeamSize)))
+    d.arenaTeamSize = Number(input.arenaTeamSize);
   d.owned = [
     ...new Set(
       Array.isArray(input.owned)
@@ -79,6 +83,9 @@ export function validateSave(input) {
   for (const [w, id] of Object.entries(input.equipped || {}))
     if (validNames.has(w) && d.owned.includes(id) && skinById(id).weapon === w)
       d.equipped[w] = id;
+  for (const [w, color] of Object.entries(input.weaponColors || {}))
+    if (validNames.has(w) && typeof color === "string" && /^#[0-9a-f]{6}$/i.test(color))
+      d.weaponColors[w] = color;
   for (const [id, n] of Object.entries(input.duplicates || {}))
     if (d.owned.includes(id)) d.duplicates[id] = number(n);
   d.name =

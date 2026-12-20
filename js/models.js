@@ -135,7 +135,51 @@ export function buildWeapon(name, skin) {
         cylinder(side * 0.49, 0, -0.3, 0.12, 0.03, glow);
       }
   } else if (cfg.type === "melee" || m === "dagger") {
-    if (["hammer", "fists", "hatchets"].includes(m)) {
+    if (m === "butterfly") {
+      const violet = new THREE.MeshStandardMaterial({
+        color: "#c45bff", emissive: "#8b19ff", emissiveIntensity: 1.8,
+        metalness: 0.72, roughness: 0.18,
+      });
+      const orchid = new THREE.MeshStandardMaterial({
+        color: "#f2a0ff", emissive: "#d84aff", emissiveIntensity: 1.5,
+        metalness: 0.65, roughness: 0.2,
+      });
+      const bladeAssembly = new THREE.Group();
+      bladeAssembly.position.set(0, -0.04, -0.48);
+      group.add(bladeAssembly);
+      const bladePiece = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.62, 0.045), violet);
+      bladePiece.position.y = 0.33;
+      bladeAssembly.add(bladePiece);
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.054, 0.19, 4), orchid);
+      tip.position.y = 0.72;
+      bladeAssembly.add(tip);
+      for (const side of [-1, 1]) {
+        const edge = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.5, 0.052), orchid);
+        edge.position.set(side * 0.038, 0.34, 0);
+        bladeAssembly.add(edge);
+      }
+      const pivots = [];
+      for (const side of [-1, 1]) {
+        const pivot = new THREE.Group();
+        pivot.position.set(side * 0.07, -0.22, -0.48);
+        group.add(pivot);
+        const handle = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.48, 0.09), black);
+        handle.position.y = 0.2;
+        pivot.add(handle);
+        const inlay = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.31, 0.096), violet);
+        inlay.position.set(side * 0.012, 0.2, 0);
+        pivot.add(inlay);
+        const pommel = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.018, 8, 20), orchid);
+        pommel.position.y = 0.43;
+        pivot.add(pommel);
+        const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.11, 12), orchid);
+        pin.rotation.z = Math.PI / 2;
+        pivot.add(pin);
+        pivots.push(pivot);
+      }
+      group.userData.butterflyPivots = pivots;
+      group.userData.specialMaterials = [violet, orchid];
+    } else if (["hammer", "fists", "hatchets"].includes(m)) {
       for (const side of m === "hammer" ? [1] : [-1, 1]) {
         const x = side * 0.25;
         box(x, -0.22, -0.3, 0.09, 0.5, 0.1, black);
@@ -331,10 +375,17 @@ export function buildWeapon(name, skin) {
         p.userData.origin = p.position.clone();
       }
   }
-  group.userData.materials = [material, glow, black, white];
+  group.userData.materials = [material, glow, black, white, ...(group.userData.specialMaterials || [])];
   return group;
 }
 export function animateWeapon(group, t) {
+  if (group.userData.butterflyPivots) {
+    const progress = THREE.MathUtils.clamp((t - (group.userData.drawStart ?? t)) / 0.58, 0, 1);
+    const flourish = Math.sin(progress * Math.PI * 4) * (1 - progress) * 1.15;
+    group.userData.butterflyPivots.forEach((pivot, i) => {
+      pivot.rotation.z = (i ? -1 : 1) * (progress >= 1 ? 0 : Math.PI * 0.82 * (1 - progress) + flourish);
+    });
+  }
   for (const p of group.children) {
     if (p.userData.spin) {
       p.rotation.y = t;

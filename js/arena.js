@@ -47,6 +47,8 @@ export class BotArena {
         { x: 206, z: -22 },
       ],
     ];
+    this.baseSpawns = this.spawns.map((team) => team.map((p) => ({ ...p })));
+    this.baseHardpoints = this.hardpoints.map((p) => ({ ...p }));
     this.covers = [];
     this.dynamicObstacles = [];
     this.stage = new ArenaStage(world);
@@ -54,7 +56,9 @@ export class BotArena {
     this.build();
     this.buildPickups();
     this.navigator = new Navigator([176, 224, -24, 24], this.obstacles());
-    for (let i = 0; i < 5; i++) this.createBot(i, i < 2 ? 0 : 1);
+    for (let i = 0; i < 9; i++) this.createBot(i, i < 4 ? 0 : 1);
+    this.botPool = this.bots;
+    this.bots = this.botPool.filter((b) => b.team === 0 ? b.id < 2 : b.id < 7);
     this.player = {
       id: "player",
       team: 0,
@@ -189,14 +193,11 @@ export class BotArena {
   }
   createBot(id, team) {
     const { group, legs } = makeArenaBot(team);
-    const names = ["NOVA", "VECTOR", "EMBER", "GHOST", "KITE"],
+    const names = ["NOVA", "VECTOR", "EMBER", "GHOST", "KITE", "VEX", "ORBIT", "ASH", "FLUX"],
       cfg = getWeapon(
         [
-          "Plasma AR",
-          "Photon Rifle",
-          "Plasma AR",
-          "Cryo Rifle",
-          "Machine Pistol",
+          "Plasma AR", "Photon Rifle", "Cryo Rifle", "Machine Pistol",
+          "Plasma AR", "Photon Rifle", "Cryo Rifle", "Machine Pistol", "Plasma AR",
         ][id],
       );
     const gun = buildWeapon(
@@ -287,12 +288,35 @@ export class BotArena {
   }
   start(options = {}) {
     if (this.active) this.stop();
-    this.mode = ["tdm", "elimination", "control", "hardpoint", "arsenal"].includes(options.mode)
+    this.mode = ["tdm", "elimination", "elimination7", "control", "hardpoint", "arsenal"].includes(options.mode)
       ? options.mode
       : "tdm";
     this.map = Object.hasOwn(arenaMaps, options.map) ? options.map : "nexus";
+    this.teamSize = Math.max(1, Math.min(5, Number(options.teamSize) || 3));
+    for (const b of this.botPool) {
+      b.active = false;
+      b.model.visible = false;
+      b.model.userData.active = false;
+    }
+    this.bots = this.botPool.filter((b) =>
+      b.team === 0 ? b.id < this.teamSize - 1 : b.id < 4 + this.teamSize,
+    );
+    this.mapScale = this.teamSize < 3 ? 0.8 : this.teamSize > 3 ? 1.22 : 1;
+    this.stage.root.scale.setScalar(this.mapScale);
+    this.stage.root.position.x = 200 * (1 - this.mapScale);
     this.stage.show(this.map);
-    this.mapObstacles = obstaclesFor(this.map);
+    this.mapObstacles = obstaclesFor(this.map).map((o) => ({
+      ...o,
+      x: 200 + (o.x - 200) * this.mapScale,
+      z: o.z * this.mapScale,
+      w: o.w * this.mapScale,
+      d: o.d * this.mapScale,
+    }));
+    this.bounds = [200 - 26 * this.mapScale, 200 + 26 * this.mapScale, -26 * this.mapScale, 26 * this.mapScale];
+    this.navigator = new Navigator([200 - 24 * this.mapScale, 200 + 24 * this.mapScale, -24 * this.mapScale, 24 * this.mapScale], this.mapObstacles);
+    this.spawns = this.baseSpawns.map((team) => team.map((p) => ({ x: 200 + (p.x - 200) * this.mapScale, z: p.z * this.mapScale })));
+    this.hardpoints = this.baseHardpoints.map((p) => ({ x: 200 + (p.x - 200) * this.mapScale, z: p.z * this.mapScale }));
+    for (const pickup of this.pickups) pickup.mesh.position.set(200 + (pickup.x - 200) * this.mapScale, 1, pickup.z * this.mapScale);
     this.world.colliders = this.world.colliders.filter((c) => !c.arenaMapPiece);
     this.world.colliders.push(...this.mapObstacles);
     this.navigator.obstacles = this.mapObstacles;
@@ -302,8 +326,9 @@ export class BotArena {
       : "operative";
     this.score = [0, 0];
     this.time = 0;
-    this.limit = ["control", "hardpoint"].includes(this.mode) ? 150 : 180;
-    this.targetScore = this.mode === "elimination" ? 5 : ["control", "hardpoint"].includes(this.mode) ? 60 : this.mode === "arsenal" ? 8 : 15;
+    this.limit = this.mode === "elimination7" ? Infinity : this.mode === "elimination" ? 260 : ["control", "hardpoint"].includes(this.mode) ? 150 : 180;
+    this.targetScore = this.mode === "elimination7" ? 7 : this.mode === "elimination" ? 3 : ["control", "hardpoint"].includes(this.mode) ? 60 : this.mode === "arsenal" ? 8 : 15;
+    this.roundNumber = 1;
     this.arsenalKills = 0;
     this.arsenalLeader = null;
     this.order = null;
@@ -332,6 +357,8 @@ export class BotArena {
     this.respawnPlayer(true);
     const roleKits = new Map();
     for (const b of this.bots) {
+      b.inMatch = true;
+      b.model.visible = true;
       // Mirror role kits so random equipment doesn't favor one side.
       if (!roleKits.has(b.role)) {
         const kit = {};
@@ -433,6 +460,9 @@ export class BotArena {
   opponents(team) {
     return this.actors().filter((a) => a.team !== team && a.active);
   }
+  isEliminationMode() {
+    return this.mode === "elimination" || this.mode === "elimination7";
+  }
   targets() {
     return this.active
       ? this.bots.filter((b) => b.team === 1 && b.active).map((b) => b.model)
@@ -442,6 +472,8 @@ export class BotArena {
     return {
       mode: this.mode || "tdm",
       map: this.map,
+      teamSize: this.teamSize || 3,
+      roundNumber: this.roundNumber || 1,
       rally: {
         x: this.order?.point.x ?? 0,
         z: this.order?.point.z ?? 0,
@@ -463,18 +495,20 @@ export class BotArena {
       active: this.active,
       finished: this.finished,
       time: this.time,
-      remaining: Math.max(0, this.limit - this.time),
+      remaining: this.mode === "elimination7"
+        ? Math.max(0, this.roundEndsAt - Math.max(this.time, this.warmup))
+        : Math.max(0, this.limit - this.time),
       score: [...this.score],
       target: this.targetScore,
       health: this.world.health,
       shield: this.player.active ? Math.max(0, this.playerInvulnerable - this.time) : 0,
       dead: !this.player.active,
       respawn:
-        this.mode === "elimination"
+        this.isEliminationMode()
           ? Math.max(0, (this.roundResetAt || this.time) - this.time)
           : Math.max(0, this.playerDeadUntil - this.time),
       roundReset: Math.max(0, (this.roundResetAt || this.time) - this.time),
-      roundRemaining: this.mode === "elimination" && !this.roundResetAt
+      roundRemaining: this.isEliminationMode() && !this.roundResetAt
         ? Math.max(0, Math.min(this.limit, this.roundEndsAt) - Math.max(this.time, this.warmup))
         : 0,
       roundWinner: this.roundWinner,
@@ -482,8 +516,9 @@ export class BotArena {
       damage: this.playerDamage,
       deaths: this.deaths,
       feed: this.killFeed.slice(-4),
-      bots: this.bots.map((b) => ({
+      bots: this.bots.filter((b) => b.inMatch !== false).map((b) => ({
         name: b.name,
+        inMatch: b.inMatch !== false,
         team: b.team,
         role: b.role,
         weapon: b.cfg.name,
@@ -538,12 +573,12 @@ export class BotArena {
     if (this.mode === "arsenal") this.advanceArsenal(attacker);
     if (actor === this.player) {
       this.deaths++;
-      this.playerDeadUntil = this.mode === "elimination" ? Infinity : this.time + 3;
+      this.playerDeadUntil = this.isEliminationMode() ? Infinity : this.time + 3;
       this.world.held = false;
       this.world.gun.visible = false;
     } else {
       actor.deaths++;
-      actor.respawnAt = this.mode === "elimination" ? Infinity : this.time + 3;
+      actor.respawnAt = this.isEliminationMode() ? Infinity : this.time + 3;
       actor.model.visible = false;
       actor.model.userData.active = false;
     }
@@ -559,7 +594,7 @@ export class BotArena {
       actor.team ? "#ff587a" : "#52dfff",
       10,
     );
-    if (this.mode === "elimination") this.checkEliminationRound();
+    if (this.isEliminationMode()) this.checkEliminationRound();
     else if (Math.max(...this.score) >= this.targetScore) this.finish();
     return true;
   }
@@ -596,8 +631,11 @@ export class BotArena {
     const margin = alive[0] - alive[1] || Math.round(hp[0]) - Math.round(hp[1]);
     this.roundWinner = margin > 0 ? 0 : margin < 0 ? 1 : -1;
     if (this.roundWinner >= 0) this.score[this.roundWinner]++;
+    const roundsComplete = this.roundNumber;
+    this.roundNumber++;
     this.world.held = false;
-    if (Math.max(...this.score) >= this.targetScore) this.finish();
+    if (Math.max(...this.score) >= this.targetScore || (this.mode === "elimination" && roundsComplete >= 5)) this.finish();
+    else if (timeout) this.resetEliminationRound();
     else this.roundResetAt = this.time + 3;
   }
   resetEliminationRound() {
@@ -609,7 +647,7 @@ export class BotArena {
     for (const actor of this.actors()) actor.active = false;
     for (const pickup of this.pickups) pickup.mesh.visible = true;
     this.respawnPlayer(true);
-    for (const bot of this.bots) this.respawnBot(bot, true);
+    for (const bot of this.bots) if (bot.inMatch) this.respawnBot(bot, true);
   }
   updateControlPoint(dt) {
     const point = this.objectivePoint();
@@ -722,8 +760,8 @@ export class BotArena {
   move(bot, goal, dt) {
     if (!goal || dt <= 0) return;
     const dest = {
-      x: Math.max(176, Math.min(224, goal.x)),
-      z: Math.max(-24, Math.min(24, goal.z)),
+      x: Math.max(this.navigator.bounds[0], Math.min(this.navigator.bounds[1], goal.x)),
+      z: Math.max(this.navigator.bounds[2], Math.min(this.navigator.bounds[3], goal.z)),
     };
     const nav = this.navigator;
     if (this.time >= bot.nextPath || !bot.routeGoal || distance(dest, bot.routeGoal) > 5) {
@@ -754,7 +792,7 @@ export class BotArena {
     const origin = { x: bot.position.x, z: bot.position.z };
     const actors = this.actors().filter((a) => a !== bot && !a.decoy && a.active);
     const free = (p, radius) =>
-      p.x >= 176 && p.x <= 224 && Math.abs(p.z) <= 24 &&
+      p.x >= this.navigator.bounds[0] && p.x <= this.navigator.bounds[1] && p.z >= this.navigator.bounds[2] && p.z <= this.navigator.bounds[3] &&
       nav.clear(origin, p) && !actors.some((a) => distance(p, a.position) < radius);
     if (free({ x: nx, z: nz }, 0.8)) {
       bot.position.x = nx;
@@ -972,11 +1010,11 @@ export class BotArena {
     this.navigator.obstacles = this.obstacles();
     this.time += dt;
     if (this.time >= this.limit) {
-      if (this.mode === "elimination") this.checkEliminationRound(true);
+      if (this.isEliminationMode()) this.checkEliminationRound(true);
       this.finish();
       return;
     }
-    if (this.mode === "elimination") {
+    if (this.isEliminationMode()) {
       if (this.roundResetAt) {
         if (this.time >= this.roundResetAt) this.resetEliminationRound();
         return;
@@ -1127,7 +1165,7 @@ export class BotArena {
     this.stage.hide();
     if (this.controlRing) this.controlRing.visible = false;
     for (const pickup of this.pickups || []) pickup.mesh.visible = false;
-    for (const b of this.bots) {
+    for (const b of this.botPool) {
       b.active = false;
       b.model.visible = false;
       b.model.userData.active = false;
