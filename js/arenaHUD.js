@@ -41,10 +41,13 @@ function drawMap(game, s) {
   }
   ctx.strokeStyle="#b8c8d54d";ctx.lineWidth=1.6/scale;
   ctx.strokeRect(minX,minZ,maxX-minX,maxZ-minZ);
-  for (const o of arena.obstacles()) {
-    ctx.fillStyle = o.expires ? "#b590ff" : "#718296";
+  ctx.fillStyle = "#586a7c";
+  for (const o of arena.mapObstacles) {
     ctx.fillRect(o.x - o.w, o.z - o.d, 2 * o.w, 2 * o.d);
   }
+  ctx.fillStyle = "#b590ff";
+  for (const o of arena.dynamicObstacles)
+    ctx.fillRect(o.x - o.w, o.z - o.d, 2 * o.w, 2 * o.d);
   if (s.objective) {
     const color = [cyan, red][s.objective.owner] || "#ffd56e";
     circle(s.objective, 5, color + "85", color);
@@ -152,7 +155,8 @@ export function drawArenaHUD(game, modeName) {
   const message = $("#arena-death");
   message.hidden = !(s.warmup > 0 || s.dead || s.roundReset > 0) || s.finished;
   if (!message.hidden) {
-    const teamDescription = `You${s.teamSize > 1 ? ` + ${s.teamSize - 1} allied bots` : ""} / ${s.teamSize} enemy ${s.teamSize === 1 ? "bot" : "bots"}`;
+    const allies = s.teamSize > 1 ? ` + ${s.teamSize - 1} allied ${s.teamSize === 2 ? "bot" : "bots"}` : "";
+    const teamDescription = `You${allies} / ${s.teamSize} enemy ${s.teamSize === 1 ? "bot" : "bots"}`;
     const [label, count, hint] = s.warmup > 0 ? ["Get ready", s.warmup, teamDescription] :
       s.roundReset > 0 ? [["Round won", "Round lost"][s.roundWinner] || "Draw", s.roundReset, `Round ${s.roundNumber}${s.mode === "elimination" ? "/5" : ""} next`] :
       ["elimination", "elimination7"].includes(s.mode) ? ["Eliminated", null, "Waiting for your squad · " + clock(s.roundRemaining)] :
