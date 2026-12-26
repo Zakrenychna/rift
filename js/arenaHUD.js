@@ -9,8 +9,7 @@ function drawMap(game, s) {
   if (!canvas.clientWidth) return;
   const ctx = canvas.getContext("2d");
   const { arena, position, yaw } = game;
-  const extent=28*(arena.mapScale || 1);
-  const minX=200-extent,maxX=200+extent,minZ=-extent,maxZ=extent;
+  const [minX,maxX,minZ,maxZ] = arena.bounds;
   const padding=14;
   const scale=Math.min((canvas.width-padding*2)/(maxX-minX),(canvas.height-padding*2)/(maxZ-minZ));
   const offsetX=(canvas.width-(maxX-minX)*scale)/2-minX*scale;
@@ -19,6 +18,8 @@ function drawMap(game, s) {
   ctx.clearRect(0,0,canvas.width,canvas.height);
   ctx.fillStyle="#07101de8";ctx.fillRect(0,0,canvas.width,canvas.height);
   ctx.setTransform(scale,0,0,scale,offsetX,offsetY);
+  // Keep symbols legible in screen pixels on every map size.
+  const unit = 2.7 / scale;
   function circle(p, r, color, border) {
     ctx.beginPath();
     ctx.arc(p.x, p.z, r, 0, Math.PI * 2);
@@ -26,19 +27,19 @@ function drawMap(game, s) {
     ctx.fill();
     if (border) {
       ctx.strokeStyle = border;
-      ctx.lineWidth = .42;
+      ctx.lineWidth = 1.65/scale;
       ctx.stroke();
     }
   }
   ctx.fillStyle = "#c2d2e710";
   const gridStep=Math.max(5,Math.ceil(Math.max(maxX-minX,maxZ-minZ)/8/5)*5);
   for (let x=Math.ceil(minX/gridStep)*gridStep;x<=maxX;x+=gridStep) {
-    ctx.fillRect(x,minZ,.1,maxZ-minZ);
+    ctx.fillRect(x,minZ,1/scale,maxZ-minZ);
   }
   for (let z=Math.ceil(minZ/gridStep)*gridStep;z<=maxZ;z+=gridStep) {
-    ctx.fillRect(minX,z,maxX-minX,.1);
+    ctx.fillRect(minX,z,maxX-minX,1/scale);
   }
-  ctx.strokeStyle="#b8c8d54d";ctx.lineWidth=.22;
+  ctx.strokeStyle="#b8c8d54d";ctx.lineWidth=1.6/scale;
   ctx.strokeRect(minX,minZ,maxX-minX,maxZ-minZ);
   for (const o of arena.obstacles()) {
     ctx.fillStyle = o.expires ? "#b590ff" : "#718296";
@@ -46,17 +47,22 @@ function drawMap(game, s) {
   }
   if (s.objective) {
     const color = [cyan, red][s.objective.owner] || "#ffd56e";
-    circle(s.objective, 5, color + "55", color);
+    circle(s.objective, 5, color + "85", color);
+    circle(s.objective, 5 + 5/scale, "#00000000", color);
   }
   for (const p of arena.pickups) {
     if (!p.mesh.visible) continue;
+    ctx.save();
+    ctx.translate(p.x,p.z);
+    ctx.scale(unit,unit);
     ctx.fillStyle = p.color;
     if (p.type === "health") {
-      ctx.fillRect(p.x - 1.35, p.z - .4, 2.7, .8);
-      ctx.fillRect(p.x - .4, p.z - 1.35, .8, 2.7);
+      ctx.fillRect(-1.35, -.4, 2.7, .8);
+      ctx.fillRect(-.4, -1.35, .8, 2.7);
     } else {
-      for (const x of [-1, 0, 1]) ctx.fillRect(p.x + x - .32, p.z - 1.1, .64, 2.2);
+      for (const x of [-1, 0, 1]) ctx.fillRect(x - .32, -1.1, .64, 2.2);
     }
+    ctx.restore();
   }
   if (s.rally.remaining) circle(s.rally, 3, "#7fffea55", "#9fffdc");
   const fov = Math.atan(Math.tan(game.camera.fov * Math.PI / 360) * game.camera.aspect);
@@ -67,12 +73,13 @@ function drawMap(game, s) {
       if (s.dead || (-Math.sin(yaw)*dx - Math.cos(yaw)*dz < Math.cos(fov) * Math.hypot(dx, dz))
         || !arena.visible(position, bot.position)) continue;
     }
-    circle(bot.position, 1.35, bot.team ? red : cyan, "#050c1c");
+    circle(bot.position, 1.7*unit, bot.team ? red : cyan, "#050c1c");
   }
   if (s.dead) return;
   ctx.save();
   ctx.translate(position.x, position.z);
   ctx.rotate(-yaw);
+  ctx.scale(unit,unit);
   ctx.beginPath();
   ctx.moveTo(0, 0);
   ctx.arc(0, 0, 10, -Math.PI/2 - fov, -Math.PI/2 + fov);
@@ -147,7 +154,7 @@ export function drawArenaHUD(game, modeName) {
   if (!message.hidden) {
     const teamDescription = `You${s.teamSize > 1 ? ` + ${s.teamSize - 1} allied bots` : ""} / ${s.teamSize} enemy ${s.teamSize === 1 ? "bot" : "bots"}`;
     const [label, count, hint] = s.warmup > 0 ? ["Get ready", s.warmup, teamDescription] :
-      s.roundReset > 0 ? [["Round won", "Round lost"][s.roundWinner] || "Draw", s.roundReset, `Round ${s.roundNumber}/5 next`] :
+      s.roundReset > 0 ? [["Round won", "Round lost"][s.roundWinner] || "Draw", s.roundReset, `Round ${s.roundNumber}${s.mode === "elimination" ? "/5" : ""} next`] :
       ["elimination", "elimination7"].includes(s.mode) ? ["Eliminated", null, "Waiting for your squad · " + clock(s.roundRemaining)] :
       ["Eliminated", s.respawn, "Respawning"];
     setMarkup("#arena-death", `<small>${label}</small><b>${count === null ? "" : Math.ceil(count)}</b><p>${hint}</p>`);
@@ -159,7 +166,7 @@ export function drawArenaHUD(game, modeName) {
       <span>${b.kills} K / ${b.deaths} D</span>
       <small>${b.active ? Math.ceil(b.hp) + " HP · " + b.state : ["elimination", "elimination7"].includes(s.mode) ? "OUT" : "RESPAWNING"}</small></div>`;
     const player = { name:"YOU", role:"human", kills:s.kills, deaths:s.deaths, hp, state:game.weapon, active:!s.dead };
-    setMarkup("#arena-board", `<p class="eyebrow">SINGLE PLAYER / 5 BOTS / ${game.arena.skill.toUpperCase()}</p>
+    setMarkup("#arena-board", `<p class="eyebrow">SINGLE PLAYER / ${s.bots.length} ${s.bots.length === 1 ? "BOT" : "BOTS"} / ${game.arena.skill.toUpperCase()}</p>
       <h3>${modeName}</h3>${[player, ...s.bots].map(row).join("")}`);
   }
 }

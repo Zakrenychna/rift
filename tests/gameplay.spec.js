@@ -1,3 +1,4 @@
+import { weapons } from "../js/data.js";
 import { releaseControls } from "./session.js";
 import { test, expect } from "@playwright/test";
 
@@ -41,7 +42,7 @@ test("weapon firing roster, collision, sliding, cosmetics and pause invariants",
     const sameStats = stats === JSON.stringify(game.cfg);
     return { results, blocked, clear, sameStats };
   });
-  expect(results.results).toHaveLength(44);
+  expect(results.results.map((w) => w.name)).toEqual(Object.values(weapons).flat());
   expect(results.results.some((weapon) => weapon.name === "Butterfly Knife")).toBe(true);
   for (const r of results.results) {
     expect(r.fired, r.name).toBe(true);

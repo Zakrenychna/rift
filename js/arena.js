@@ -1,5 +1,5 @@
 import { botNameplate, captureZone, makeArenaBot, pickupModel } from "./arenaActors.js";
-import { arenaMaps, obstaclesFor } from "./arenaMaps.js";
+import { arenaLayout, arenaMaps, CENTER_X } from "./arenaMaps.js";
 import { ArenaStage } from "./arenaStage.js";
 import { THREE, buildWeapon, disposeModel } from "./models.js";
 import {
@@ -27,35 +27,12 @@ export class BotArena {
     this.killFeed = [];
     this.fields = [];
     this.decoys = [];
-    this.bounds = [174, 226, -26, 26];
-    this.hardpoints = [
-      { x: 200, z: 0 },
-      { x: 190, z: 18 },
-      { x: 210, z: -18 },
-      { x: 190, z: -18 },
-      { x: 210, z: 18 },
-    ];
-    this.spawns = [
-      [
-        { x: 200, z: 23 },
-        { x: 194, z: 22 },
-        { x: 206, z: 22 },
-      ],
-      [
-        { x: 194, z: -22 },
-        { x: 200, z: -23 },
-        { x: 206, z: -22 },
-      ],
-    ];
-    this.baseSpawns = this.spawns.map((team) => team.map((p) => ({ ...p })));
-    this.baseHardpoints = this.hardpoints.map((p) => ({ ...p }));
-    this.covers = [];
+    this.pickups = [];
+    this.pickupPool = {};
     this.dynamicObstacles = [];
     this.stage = new ArenaStage(world);
     this.controlAccumulator = 0;
     this.build();
-    this.buildPickups();
-    this.navigator = new Navigator([176, 224, -24, 24], this.obstacles());
     for (let i = 0; i < 9; i++) this.createBot(i, i < 4 ? 0 : 1);
     this.botPool = this.bots;
     this.bots = this.botPool.filter((b) => b.team === 0 ? b.id < 2 : b.id < 7);
@@ -69,27 +46,30 @@ export class BotArena {
     };
   }
   obstacles() {
-    if (this.mapObstacles && !this.dynamicObstacles.length) return this.mapObstacles;
-    return [
-      ...(this.mapObstacles || this.world.colliders.filter((o) => o.x > 170 && o.x < 230)),
-      ...this.dynamicObstacles,
-    ];
+    return this.navigator.obstacles;
+  }
+  refreshObstacles() {
+    const list = this.dynamicObstacles.length
+      ? this.mapObstacles.concat(this.dynamicObstacles) : this.mapObstacles;
+    this.navigator.obstacles = list;
+    for (const bot of this.bots) bot.nextPath = 0;
   }
   floorHeightAt(x,z) {
     return this.map === "ruins" ? this.stage.floorHeightAt(x,z) : 0;
   }
   buildPickups() {
-    this.pickups = [
-      { x: 178, z: -20, type: "health", color: "#54ffd0" },
-      { x: 222, z: -20, type: "ammo", color: "#ffd36a" },
-      { x: 178, z: 20, type: "ammo", color: "#ffd36a" },
-      { x: 222, z: 20, type: "health", color: "#54ffd0" },
-    ].map((pickup) => {
-      const mesh = pickupModel(pickup);
-      mesh.visible = false;
-      mesh.position.set(pickup.x, 1, pickup.z);
-      this.world.scene.add(mesh);
-      return { ...pickup, mesh, availableAt: 0 };
+    const counts = {health:0, ammo:0};
+    this.pickups = this.layout.pickups.map(({x,z,type}) => {
+      const color = type === "health" ? "#62deac" : "#edbd67";
+      const key = type + counts[type]++;
+      let mesh = this.pickupPool[key];
+      if (!mesh) {
+        mesh = this.pickupPool[key] = pickupModel({type,color});
+        this.world.scene.add(mesh);
+      }
+      mesh.position.set(x, 0, z);
+      mesh.visible = true;
+      return {x,z,type,color,mesh,availableAt:0};
     });
   }
   objectiveIndex() {
@@ -103,28 +83,43 @@ export class BotArena {
   slotsNear(point, radius) {
     const nav = this.navigator;
     const slots = [];
-    for (let i = 0; i < nav.width * nav.depth; i++) {
-      const p = nav.point(i);
-      if (distance(point, p) < radius && nav.walkable(i)) slots.push(p);
-    }
+    const first = nav.index({x:point.x-radius,z:point.z-radius});
+    const last = nav.index({x:point.x+radius,z:point.z+radius});
+    for (let row = Math.floor(first/nav.width); row <= Math.floor(last/nav.width); row++)
+      for (let col = first%nav.width; col <= last%nav.width; col++) {
+        const i = row*nav.width+col, p = nav.point(i);
+        if (distance(point, p) < radius && nav.walkable(i)) slots.push(p);
+      }
     return slots;
   }
   takeSlot(slots, preferred, fallback) {
     slots.sort((a, b) => distance(a, preferred) - distance(b, preferred));
     return slots.shift() || fallback;
   }
-  planRoutes() {
+  // Scan only nearby cover when a bot needs to retreat.
+  nearbyCover(origin) {
     const nav = this.navigator;
-    this.covers = [];
-    for (const block of this.mapObstacles) {
-      for (const side of [-1, 1]) {
-        const x = block.x + side * (block.w + 1);
-        const z = block.z + side * (block.d + 1);
-        for (const p of [{ x, z: block.z }, { x: block.x, z }]) {
-          if (nav.clear(p)) this.covers.push(p);
+    const covers = [];
+    for (let row = nav.row(origin.z)-1; row <= nav.row(origin.z)+1; row++)
+      for (let col = nav.col(origin.x)-1; col <= nav.col(origin.x)+1; col++)
+        for (const o of nav.buckets[row*nav.stride+col] || []) {
+          for (const sign of [-1,1]) {
+            const x = o.x + sign*(o.w+1), z = o.z + sign*(o.d+1);
+            for (const p of [{x,z:o.z}, {x:o.x,z}])
+              if (nav.clear(p) && this.inside(p)) covers.push(p);
+          }
         }
-      }
-    }
+    return covers;
+  }
+  inside(p) {
+    const [left,right,top,bottom] = this.bounds;
+    return p.x >= left && p.x <= right && p.z >= top && p.z <= bottom;
+  }
+  planRoutes() {
+    // A 20-second rotation crosses one district at a time.
+    const {pitch} = this.layout;
+    this.hardpoints = [[0,0],[-1,0],[-1,-1],[0,-1],[1,-1],[1,0],[1,1],[0,1],[-1,1]]
+      .map(([x,z]) => ({x:CENTER_X+x*pitch,z:z*pitch}));
     // Separate assignments keep teammates from piling up on a blocked center.
     // Plan on the same walkable grid used by A*, inside the scoring radius.
     this.zoneSlots = this.hardpoints.map((point) => {
@@ -132,14 +127,16 @@ export class BotArena {
       // Anchors hold the near side while flankers sweep around the center.
       return [1, -1].map((direction) => {
         const available = slots.slice();
-        return this.bots.map((bot) => {
+        const goals = [];
+        for (const bot of this.bots) {
           const side = bot.team ? -1 : 1;
           const preferred = {
             x: point.x + (bot.role === "flanker" ? side * 4 * direction : 0),
             z: point.z + (bot.role === "anchor" ? side * 4 : bot.role === "aggressor" ? 3 * direction : 0),
           };
-          return this.takeSlot(available, preferred, point);
-        });
+          goals[bot.id] = this.takeSlot(available, preferred, point);
+        }
+        return goals;
       });
     });
   }
@@ -180,7 +177,9 @@ export class BotArena {
     };
   }
   visible(a, b) {
-    return distance(a, b) < 48 && !segmentBlocked(a, b, this.obstacles());
+    if (distance(a,b) >= 60) return false;
+    const eye = (p) => ({x:p.x,z:p.z,y:p === this.player.position ? p.y : (p.y ?? this.floorHeightAt(p.x,p.z)) + 1.48});
+    return !this.navigator.blocked(eye(a),eye(b),null);
   }
   build() {
     const scene = this.world.scene;
@@ -192,7 +191,7 @@ export class BotArena {
       x: 17,
       z: 22,
     });
-    this.world.text("BOT ARENA", 17, 4, 22, 1.4, "#ffbc86");
+    this.world.rooms.hub.add(this.world.text("BOT ARENA", 17, 4, 22, 1.4, "#ffbc86"));
   }
   createBot(id, team) {
     const { group, legs } = makeArenaBot(team);
@@ -215,7 +214,8 @@ export class BotArena {
     gun.position.set(0.22, 1.25, 0.4);
     gun.rotation.y = Math.PI;
     group.add(gun);
-    group.add(botNameplate(names[id], team));
+    const tag = botNameplate(names[id], team);
+    group.add(tag);
     group.userData = { bot: true, hp: 100, active: false };
     group.visible = false;
     this.world.scene.add(group);
@@ -223,6 +223,7 @@ export class BotArena {
       id,
       team,
       name: names[id],
+      tag,
       model: group,
       position: group.position,
       cfg,
@@ -237,7 +238,7 @@ export class BotArena {
       respawnAt: 0,
       path: [],
       nextPath: 0,
-      role: ["anchor", "flanker", "aggressor", "flanker", "anchor"][id],
+      role: ["anchor", "flanker", "aggressor", "flanker"][id % 4],
       currentCategory: "primary",
       loadout: null,
       switchAt: 0,
@@ -295,7 +296,7 @@ export class BotArena {
       ? options.mode
       : "tdm";
     this.map = Object.hasOwn(arenaMaps, options.map) ? options.map : "nexus";
-    this.teamSize = Math.max(1, Math.min(5, Number(options.teamSize) || 3));
+    this.teamSize = Math.max(1, Math.min(5, Math.trunc(Number(options.teamSize)) || 3));
     for (const b of this.botPool) {
       b.active = false;
       b.model.visible = false;
@@ -304,28 +305,15 @@ export class BotArena {
     this.bots = this.botPool.filter((b) =>
       b.team === 0 ? b.id < this.teamSize - 1 : b.id < 4 + this.teamSize,
     );
-    // Give every arena more room while keeping the team size adjustment.
-    this.mapScale = (arenaMaps[this.map].largeScale || 1.3) *
-      (this.teamSize < 3 ? 0.8 : this.teamSize > 3 ? 1.22 : 1);
-    this.stage.mapScale = this.mapScale;
-    this.stage.root.scale.setScalar(this.mapScale);
-    this.stage.root.position.x = 200 * (1 - this.mapScale);
-    this.stage.show(this.map);
-    this.mapObstacles = obstaclesFor(this.map).map((o) => ({
-      ...o,
-      x: 200 + (o.x - 200) * this.mapScale,
-      z: o.z * this.mapScale,
-      w: o.w * this.mapScale,
-      d: o.d * this.mapScale,
-    }));
-    this.bounds = [200 - 26 * this.mapScale, 200 + 26 * this.mapScale, -26 * this.mapScale, 26 * this.mapScale];
-    this.navigator = new Navigator([200 - 24 * this.mapScale, 200 + 24 * this.mapScale, -24 * this.mapScale, 24 * this.mapScale], this.mapObstacles);
-    this.spawns = this.baseSpawns.map((team) => team.map((p) => ({ x: 200 + (p.x - 200) * this.mapScale, z: p.z * this.mapScale })));
-    this.hardpoints = this.baseHardpoints.map((p) => ({ x: 200 + (p.x - 200) * this.mapScale, z: p.z * this.mapScale }));
-    for (const pickup of this.pickups) pickup.mesh.position.set(200 + (pickup.x - 200) * this.mapScale, 1, pickup.z * this.mapScale);
-    this.world.colliders = this.world.colliders.filter((c) => !c.arenaMapPiece);
-    this.world.colliders.push(...this.mapObstacles);
-    this.navigator.obstacles = this.mapObstacles;
+    this.layout = arenaLayout(this.map, this.teamSize);
+    this.stage.show(this.layout);
+    this.mapObstacles = this.layout.obstacles;
+    this.bounds = this.layout.bounds;
+    // Keep the origin on a grid node for every team size.
+    const extent = Math.floor(this.layout.half / 2) * 2;
+    this.navigator = new Navigator(
+      [CENTER_X-extent, CENTER_X+extent, -extent, extent], this.mapObstacles, 2, this.layout.ledges);
+    this.buildPickups();
     this.planRoutes();
     this.skill = Object.hasOwn(difficulties, options.difficulty)
       ? options.difficulty
@@ -348,10 +336,7 @@ export class BotArena {
     this.zoneIndex = 0;
     this.controlAccumulator = 0;
     this.controlRing.visible = ["control", "hardpoint"].includes(this.mode);
-    this.pickups.forEach((pickup) => {
-      pickup.availableAt = 0;
-      pickup.mesh.visible = true;
-    });
+    this.setSpawns();
     this.active = true;
     this.finished = false;
     this.playerKills = this.playerDamage = 0;
@@ -360,6 +345,7 @@ export class BotArena {
     this.fields = [];
     this.decoys = [];
     this.dynamicObstacles = [];
+    this.player.active = false;
     this.respawnPlayer(true);
     const roleKits = new Map();
     for (const b of this.bots) {
@@ -390,7 +376,8 @@ export class BotArena {
   }
   respawnPlayer(opening = false) {
     const world = this.world;
-    const spawn = this.safeSpawn(0, 0, opening);
+    const alley = this.map === "ruins" && this.front === this.hardpoints[0];
+    const spawn = this.safeSpawn(0, alley ? 3 : 0, opening);
     this.player.position.set(spawn.x, 1.7, spawn.z);
     this.player.active = true;
     this.player.hp = world.health = 100;
@@ -410,7 +397,7 @@ export class BotArena {
     world.events.ammo?.(world.ammo, false);
   }
   respawnBot(bot, opening = false) {
-    const index = bot.team ? bot.id - 2 : bot.id + 1,
+    const index = bot.team ? bot.id - 4 : bot.id + 1,
       p = this.safeSpawn(bot.team, index, opening);
     bot.position.set(p.x, 0, p.z);
     bot.model.rotation.y = bot.team ? 0 : Math.PI;
@@ -424,6 +411,7 @@ export class BotArena {
     bot.ammo = bot.cfg.magazine;
     bot.reloading = false;
     bot.path = [];
+    bot.knockback = bot.routeGoal = null;
     bot.nextPath = 0;
     bot.protectedUntil = Math.max(this.time, this.warmup) + 1.5;
     bot.model.userData.hp = 100;
@@ -433,17 +421,28 @@ export class BotArena {
     bot.brain = new BotBrain(bot.role, this.skill);
     bot.brain.nextShot = this.time + 1;
   }
+  setSpawns() {
+    // Keep the opening fight within running distance. Subsequent elimination
+    // rounds use a different courtyard, with both squads equally far from it.
+    const { centers, pitch } = this.layout;
+    this.front = this.mode === "hardpoint" ? this.objectivePoint()
+      : this.isEliminationMode() && this.roundNumber > 1
+        ? centers[((this.roundNumber-2)*7 + Math.floor(centers.length/3)) % centers.length]
+        : this.hardpoints[0];
+    const { x,z } = this.front;
+    this.spawns = [1,-1].map((sign) => {
+      const line = z + sign*Math.min(30, pitch/2-.8);
+      return [0,-6,6,-13,13,-21,21].map((offset) => ({x:x+offset,z:line}));
+    });
+  }
   safeSpawn(team, index = 0, opening = false) {
     const side = team ? -1 : 1;
     const active = this.actors().filter((a) => !a.decoy && a.active);
     const enemies = opening ? [] : active.filter((a) => a.team !== team);
-    const candidates = [
-      ...this.spawns[team],
-      ...[188, 212, 180, 220].map((x) => ({ x, z: 23 * side })),
-    ];
+    const candidates = this.spawns[team];
     let best, bestScore = -Infinity;
     for (const [i, p] of candidates.entries()) {
-      if (!this.navigator.clear(p)) continue;
+      if (!this.inside(p) || !this.navigator.clear(p)) continue;
       let score = i === index ? 3 : i < 3 ? 1 : 0;
       if (!this.navigator.clear(p, { x: p.x, z: p.z - side * 4 })) score -= 6;
       if (active.some((actor) => distance(p, actor.position) < 1.5)) score -= 100;
@@ -670,6 +669,7 @@ export class BotArena {
     this.roundResetAt = 0;
     this.roundWinner = null;
     this.roundEndsAt = this.time + ROUND_TIME;
+    this.setSpawns();
     this.clearDeployments();
     for (const actor of this.actors()) actor.active = false;
     for (const pickup of this.pickups) pickup.mesh.visible = true;
@@ -693,6 +693,7 @@ export class BotArena {
       this.controlAccumulator = 0;
     this.zoneOwner = owner;
     this.zoneCounts = count;
+    if (this.zoneIndex !== index) this.setSpawns();
     this.zoneIndex = index;
     const color = owner === 1 ? "#ff587a" : owner === 0 ? "#52dfff" :
       count[0] ? "#ffd36a" : "#dce6ff";
@@ -709,10 +710,8 @@ export class BotArena {
       }
     }
   }
-  updatePickups(dt) {
+  updatePickups() {
     for (const pickup of this.pickups) {
-      pickup.mesh.rotation.y += dt * 1.5;
-      pickup.mesh.position.y = 1 + Math.sin(this.time * 2 + pickup.x) * 0.12;
       if (!pickup.mesh.visible || !this.player.active || distance(this.player.position, pickup) > 1.5)
         continue;
       if (pickup.type === "health") {
@@ -769,6 +768,7 @@ export class BotArena {
         return;
       }
       this.dynamicObstacles.push(collider);
+      this.refreshObstacles();
       this.fields.push({
         type,
         point: point.clone(),
@@ -794,7 +794,7 @@ export class BotArena {
     if (bot.knockback) {
       const k=bot.knockback;
       const nx=bot.position.x+k.x*k.force*dt,nz=bot.position.z+k.z*k.force*dt;
-      if (nav.clear(bot.position,{x:nx,z:nz})) bot.position.set(nx,bot.position.y,nz);
+      if (this.inside({x:nx,z:nz}) && nav.clear(bot.position,{x:nx,z:nz})) bot.position.set(nx,bot.position.y,nz);
       k.force*=Math.exp(-5*dt);
       if (k.force<.08) bot.knockback=null;
     }
@@ -819,15 +819,16 @@ export class BotArena {
     const dx = next.x - bot.position.x,
       dz = next.z - bot.position.z,
       len = Math.hypot(dx, dz),
-      speed = bot.brain.skill.speed * (bot.reloading ? 0.75 : 1) * dt;
+      sprint = !bot.brain.targetId && distance(bot.position,dest) > 16,
+      speed = bot.brain.skill.speed * (bot.reloading ? .75 : sprint ? 1.8 : 1) * dt;
     const step = Math.min(speed, len),
       nx = bot.position.x + (dx / len) * step,
       nz = bot.position.z + (dz / len) * step;
     const origin = { x: bot.position.x, z: bot.position.z };
     const actors = this.actors().filter((a) => a !== bot && !a.decoy && a.active);
     const free = (p, radius) =>
-      p.x >= this.navigator.bounds[0] && p.x <= this.navigator.bounds[1] && p.z >= this.navigator.bounds[2] && p.z <= this.navigator.bounds[3] &&
-      nav.clear(origin, p) && !actors.some((a) => distance(p, a.position) < radius);
+      this.inside(p) && nav.clear(origin, p) &&
+      !actors.some((a) => distance(p, a.position) < radius);
     if (free({ x: nx, z: nz }, 0.8)) {
       bot.position.x = nx;
       bot.position.z = nz;
@@ -901,7 +902,7 @@ export class BotArena {
           z: position.z,
           w: halfX + 0.4,
           d: halfZ + 0.4,
-          height: 3,
+          height: 3, padding:.4,
           expires: this.world.elapsed + 6,
           arenaMapPiece: true,
         };
@@ -919,6 +920,7 @@ export class BotArena {
       this.world.scene.add(mesh);
       this.world.colliders.push(collider);
       this.dynamicObstacles.push(collider);
+      this.refreshObstacles();
       this.fields.push({ type: "wall", point: position, mesh, collider, team, botOwned: true, expires: this.time + 6 });
     } else if (model === "mine") {
       makeField("mine", bot.position.clone().lerp(point, 0.55), 2.2, 12);
@@ -979,13 +981,13 @@ export class BotArena {
     if (bot.cfg.type !== "melee") bot.ammo--;
     bot.brain.fired(this.time, 60 / bot.cfg.rpm);
     this.hearShot(bot.team, bot.position);
-    const origin = bot.position.clone().setY(1.45),
+    const origin = bot.position.clone().setY(bot.position.y + 1.45),
       aim = target.position
         .clone()
         .setY(
           target === this.player
             ? Math.max(0.55, this.world.position.y - 0.35)
-            : 1.3,
+            : target.position.y + 1.3,
         ),
       spread = bot.brain.skill.spread * distance(bot.position, target.position) *
         (bot.aimBoostUntil > this.time ? 0.4 : 1);
@@ -1000,12 +1002,12 @@ export class BotArena {
     for (const enemy of this.opponents(bot.team))
       for (const part of [
         {
-          y: enemy === this.player ? this.world.position.y - 0.45 : 1.3,
+          y: enemy === this.player ? this.world.position.y - 0.45 : enemy.position.y + 1.3,
           r: 0.43,
           head: false,
         },
         {
-          y: enemy === this.player ? this.world.position.y : 1.98,
+          y: enemy === this.player ? this.world.position.y : enemy.position.y + 1.98,
           r: 0.25,
           head: true,
         },
@@ -1018,7 +1020,7 @@ export class BotArena {
         if (
           p &&
           p.distanceTo(origin) < closest &&
-          !segmentBlocked(origin, p, this.obstacles(), p.y)
+          !this.navigator.blocked(origin,p,null)
         ) {
           closest = p.distanceTo(origin);
           nearest = enemy;
@@ -1039,9 +1041,8 @@ export class BotArena {
     if (nearest) this.hurt(nearest, bot.cfg.damage * (head ? 2 : 1), bot);
   }
   update(dt) {
-    this.stage.tick(dt);
     if (!this.active || this.finished || !this.world.locked) return;
-    this.navigator.obstacles = this.obstacles();
+    this.stage.tick(dt);
     this.time += dt;
     if (this.time >= this.limit) {
       if (this.isEliminationMode()) this.checkEliminationRound(true);
@@ -1060,7 +1061,7 @@ export class BotArena {
     }
     if (this.controlRing.visible) this.updateControlPoint(dt);
     if (this.finished) return;
-    this.updatePickups(dt);
+    this.updatePickups();
     if (!this.player.active && this.time >= this.playerDeadUntil)
       this.respawnPlayer();
     this.decoys = this.decoys.filter((d) => {
@@ -1094,6 +1095,7 @@ export class BotArena {
             (obstacle) => obstacle !== f.collider,
           );
           this.world.colliders = this.world.colliders.filter((o) => o !== f.collider);
+          this.refreshObstacles();
         }
         return false;
       }
@@ -1134,21 +1136,31 @@ export class BotArena {
         if (this.time >= b.respawnAt) this.respawnBot(b);
         continue;
       }
+      const range = distance(this.player.position,b.position);
+      const tagRange = b.team ? 36 : 65;
+      b.tag.visible = range < tagRange && (!b.team || this.visible(this.player.position,b.position));
+      b.tag.material.opacity = THREE.MathUtils.clamp((tagRange-range)/10, 0, 1);
       if (this.time < this.warmup) continue;
       if (b.reloading && this.time >= b.reloadUntil) {
         b.ammo = b.magazine;
         b.reloading = false;
       }
+      // Search along the front, then sweep towards the opposing squad.
+      // A player taking a long flank can still draw the fight out of town.
+      const opponents = this.opponents(b.team);
+      const sweep = Math.floor(this.time/9);
+      const focus = sweep%2 && opponents.length
+        ? opponents[(sweep+b.id)%opponents.length].position : this.front;
       const patrol = {
-        x: [180, 200, 220][(Math.floor(this.time / 8) + b.id) % 3],
-        z: (b.team ? 1 : -1) * (b.role === "anchor" ? 5 : 15),
+        x: focus.x + (sweep%2 ? 0 : [-11,0,11][(sweep+b.id)%3]),
+        z: focus.z + (b.team ? 1 : -1) * (sweep%2 ? 0 : 7),
       };
       const action = b.brain.decide(
         b,
-        this.opponents(b.team),
+        opponents,
         this.time,
         (a, p) => this.visible(a, p),
-        this.covers,
+        () => this.nearbyCover(b.position),
         patrol,
         this.directive(b),
       );
@@ -1168,11 +1180,11 @@ export class BotArena {
           b.path[0].z - b.position.z,
         );
       const lifted = b.model.userData.liftEnd > this.world.elapsed;
-      b.position.y = lifted ? 0.7 : 0;
       const slowed = this.fields.some(
         (f) => f.type === "time" && b.team !== f.team && distance(b.position, f.point) < 6,
       );
       if (!lifted) this.move(b, action.goal, dt * (slowed ? 0.4 : 1));
+      b.position.y = this.floorHeightAt(b.position.x,b.position.z) + (lifted ? .7 : 0);
       b.gun.rotation.z = b.reloading ? -0.6 : 0;
       if ((action.fire || b.cfg.model === "drone") && !b.reloading && !lifted) {
         this.fire(b, action.target);
@@ -1206,7 +1218,7 @@ export class BotArena {
     }
     this.clearDeployments();
     this.world.colliders = this.world.colliders.filter(
-      (o) => !(o.arenaMapPiece || (o.expires && o.x > 170 && o.x < 230)),
+      (o) => !o.arenaMapPiece,
     );
     this.world.health = 100;
   }
@@ -1225,7 +1237,7 @@ export class BotArena {
       (o) => !this.dynamicObstacles.includes(o),
     );
     this.dynamicObstacles = [];
-    this.navigator.obstacles = this.mapObstacles || [];
+    if (this.navigator) this.navigator.obstacles = this.mapObstacles;
     this.decoys = [];
   }
 }

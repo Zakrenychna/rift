@@ -19,7 +19,7 @@ test("all map and rule combinations finish once with a single local player", asy
       return seed / 4294967296;
     };
     for (const map of Object.keys(arenaMaps)) {
-      for (const mode of ["tdm", "elimination", "control", "hardpoint", "arsenal"]) {
+      for (const mode of ["tdm", "elimination", "elimination7", "control", "hardpoint", "arsenal"]) {
         const finished = [];
         game.events.matchEnd = (result) => finished.push(result);
         game.startArena({mode, map, difficulty: "operative"});
@@ -30,7 +30,7 @@ test("all map and rule combinations finish once with a single local player", asy
           if (segmentBlocked(p, p, arena.mapObstacles, 0)) throw Error("Invalid spawn on " + map);
         }
         // Step the real simulation without waiting for wall-clock time or rendering.
-        for (let tick = 0; tick < 10 * arena.limit + 5 && !arena.finished; tick++) {
+        for (let tick = 0; tick < 10 * Math.min(arena.limit, 900) + 5 && !arena.finished; tick++) {
           game.elapsed += .1;
           game.update(.1);
           const bounds=arena.bounds;
@@ -53,6 +53,51 @@ test("all map and rule combinations finish once with a single local player", asy
     }
     return results;
   });
-  expect(results).toHaveLength(50);
+  expect(results).toHaveLength(60);
   await test.info().attach("arena simulation", {body: JSON.stringify(results, null, 2), contentType:"application/json"});
+});
+
+test("5v5 supports outer supplies, distinct hardpoint assignments and arena changes", async ({page}) => {
+  await page.goto("/");
+  await page.click("#play-bots");
+  await page.selectOption("#arena-map","ruins");
+  await page.selectOption("#arena-team-size","5");
+  await page.selectOption("#arena-mode","hardpoint");
+  await expect(page.locator("#map-size")).toHaveText("591 × 591 m");
+  await page.click("#start-bot-match");
+  await expect(page.locator("body")).toHaveClass(/pointer-locked/);
+  const checks = await page.evaluate(async () => {
+    const {game} = await import("/js/main.js");
+    const a = game.arena;
+    const zones = a.zoneSlots.every((phases,index) => phases.every((slots) => {
+      const goals = a.bots.map(b=>slots[b.id]);
+      const point = a.hardpoints[index];
+      return new Set(goals).size === 9 && goals.every(p=>p && a.navigator.clear(p)
+        && Math.hypot(p.x-point.x,p.z-point.z)<=5);
+    }));
+    const spawns = new Set(a.actors().map(b=>b.position.x+","+b.position.z)).size;
+    const supplies = a.pickups.filter(p=>Math.abs(p.x-200)>90);
+    const aligned = supplies.every(p=>p.x===p.mesh.position.x && p.z===p.mesh.position.z);
+    const health = supplies.find(p=>p.type==="health");
+    a.player.hp = game.health = 42;
+    game.position.copy(health.mesh.position).setY(1.7);
+    a.updatePickups();
+    const healed = game.health===77 && !health.mesh.visible;
+    const ammo = supplies.find(p=>p.type==="ammo");
+    game.ammo = 0;
+    game.position.copy(ammo.mesh.position).setY(1.7);
+    a.updatePickups();
+    const filled = game.ammo===game.cfg.magazine && !ammo.mesh.visible;
+    a.time+=13;
+    a.updatePickups();
+    const returned = health.mesh.visible && ammo.mesh.visible;
+    const oldHalf = a.layout.half;
+    game.startArena({map:"ruins",teamSize:1});
+    const rebuilt = a.stage.half<oldHalf && a.stage.half===a.layout.half && a.bots.length===1;
+    const suppliesHidden = Object.values(a.pickupPool).filter(m=>m.visible).length===a.pickups.length;
+    game.setRange(false);
+    const cleanup = !a.stage.root.visible && !game.canMove(4,-8) && !Object.values(a.pickupPool).some(m=>m.visible);
+    return {zones,spawns,aligned,healed,filled,returned,rebuilt,suppliesHidden,cleanup};
+  });
+  expect(checks).toEqual({zones:true,spawns:10,aligned:true,healed:true,filled:true,returned:true,rebuilt:true,suppliesHidden:true,cleanup:true});
 });

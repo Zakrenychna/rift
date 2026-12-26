@@ -1,4 +1,5 @@
 import { assetUrl } from "./assets.js";
+import { mapExtent } from "./arenaMaps.js";
 import { drawArenaHUD } from "./arenaHUD.js";
 import { setupTouch } from "./touch.js";
 import { completeMatch, objectives, dailyProgress, today } from "./missions.js";
@@ -129,6 +130,7 @@ function missions() {
   $("#mission-play").onclick = () => { closeModal(); arenaSetup(); };
 }
 function header() {
+  $("#play-bots .team-size").textContent = state.arenaTeamSize + "v" + state.arenaTeamSize;
   $("#callsign").textContent = state.name;
   $("#account-xp").style.setProperty("--xp", (levelOf(state) === 100 ? 100 : state.xp % 1000 / 10) + "%");
   missionSummary();
@@ -726,6 +728,7 @@ function arenaSetup() {
       <div class="arena-picker">
         <div class="map-preview">
           <img id="map-thumb" alt="">
+          <span id="map-size"></span>
           <button class="prev-map" aria-label="Previous map">‹</button>
           <button class="next-map" aria-label="Next map">›</button>
         </div>
@@ -753,8 +756,13 @@ function arenaSetup() {
       <button class="button primary" id="start-bot-match">START MATCH <b>→</b></button>
     </div></div>`);
   const maps = $("#arena-map"), mode = $("#arena-mode"), teamSize = $("#arena-team-size");
+  function showDimensions() {
+    const side = Math.round(mapExtent(maps.value,Number(teamSize.value))*2);
+    $("#map-size").textContent = side + " × " + side + " m";
+  }
   maps.onchange = () => {
-    $("#map-thumb").src = assetUrl("maps/" + maps.value + (["ruins","relay","frontline","canopy"].includes(maps.value) ? ".svg" : ".webp"));
+    showDimensions();
+    $("#map-thumb").src = assetUrl("maps/" + maps.value + ".webp");
     $("#map-thumb").alt = mapNames[maps.value] + " arena";
   };
   for (const [selector, step] of [[".prev-map", -1], [".next-map", 1]]) {
@@ -769,8 +777,10 @@ function arenaSetup() {
     $(".arsenal-kit").hidden = mode.value !== "arsenal";
   };
   teamSize.onchange = () => {
+    showDimensions();
     const n = Number(teamSize.value);
-    $("#team-size-summary").innerHTML = `<strong class="cyan-team">You${n > 1 ? ` + ${n - 1} allied bots` : ""}</strong> vs <strong class="ember-team">${n} enemy ${n === 1 ? "bot" : "bots"}</strong>`;
+    const allies = n > 1 ? ` + ${n - 1} allied ${n === 2 ? "bot" : "bots"}` : "";
+    $("#team-size-summary").innerHTML = `<strong class="cyan-team">You${allies}</strong> vs <strong class="ember-team">${n} enemy ${n === 1 ? "bot" : "bots"}</strong>`;
   };
   maps.onchange();
   mode.onchange();
@@ -932,7 +942,7 @@ function caseDialog(c) {
 }
 function controls() {
   if (game.touch) {
-    modal(`<p class="eyebrow">TOUCH</p><h3>CONTROLS</h3><p>Move with the left stick. Push all the way to sprint. Swipe the right side to look. Drag on the fire button to aim while firing.</p><p>Tap the medkit for 35 HP or hold it for 3 seconds for a full heal. Rally calls both allied bots to your position for 8 seconds.</p>`);
+    modal(`<p class="eyebrow">TOUCH</p><h3>CONTROLS</h3><p>Move with the left stick. Push all the way to sprint. Swipe the right side to look. Drag on the fire button to aim while firing.</p><p>Tap the medkit for 35 HP or hold it for 3 seconds for a full heal. Rally calls allied bots to your position for 8 seconds.</p>`);
     return;
   }
   const pairs = [
@@ -942,7 +952,7 @@ function controls() {
     ["Mouse 1 / 2", "Fire or deploy / aim"], ["R", "Reload"], ["I", "Inspect"],
     ["1–4 / Wheel", "Change slot"], ["F", "Tap to heal 35 HP, hold 3s for full health"],
     ["E", "Interact in the hub or range"], ["Q", "Practice armory and drill"],
-    ["G", "Rally both allied bots at your location for 8s"], ["Tab", "Hold for scoreboard"], ["Esc", "Pause or release mouse"],
+    ["G", "Rally allied bots at your location for 8s"], ["Tab", "Hold for scoreboard"], ["Esc", "Pause or release mouse"],
   ];
   modal(`<p class="eyebrow">KEYBOARD & MOUSE</p><h3>CONTROLS</h3>
     <div class="keys-list">${pairs.map(([key, action]) => `<kbd>${key}</kbd><span>${action}</span>`).join("")}</div>`);

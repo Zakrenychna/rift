@@ -28,14 +28,16 @@ export class Preview {
     this.running = false;
   }
   model(item) {
-    if (this.object) {
-      this.scene.remove(this.object);
-      disposeModel(this.object);
-    }
+    const previous = this.object;
+    if (previous) this.scene.remove(previous);
     this.object = item.weapon
       ? buildWeapon(item.weapon, item)
       : buildCase(item.id, item.color);
     this.scene.add(this.object);
+    // Acquire shared shader programs before disposing the old model. Dropping
+    // the last material first forces WebGL to recompile on every preview.
+    this.renderer.compile(this.scene, this.camera);
+    if (previous) disposeModel(previous);
     return this.object;
   }
   icon(item) {

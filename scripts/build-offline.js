@@ -6,9 +6,8 @@ const dataUrl = async (file, mime) =>
   `data:${mime};base64,${(await readFile(file)).toString("base64")}`;
 const images = {};
 for (const map of Object.keys(arenaMaps)) {
-  const svg = ["ruins", "relay", "frontline", "canopy"].includes(map);
-  const name = `maps/${map}.${svg ? "svg" : "webp"}`;
-  images[name] = await dataUrl("assets/" + name, svg ? "image/svg+xml" : "image/webp");
+  const name = `maps/${map}.webp`;
+  images[name] = await dataUrl("assets/" + name, "image/webp");
 }
 for (const name of ["sprites/rift-fx-512-v1.webp", "sprites/rift-fx-1024-v1.webp"])
   images[name] = await dataUrl("assets/" + name, "image/webp");

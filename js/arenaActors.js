@@ -20,7 +20,7 @@ function part(group, material, head = false) {
     add(new THREE.BoxGeometry(w, h, d), ...args);
   }
   function shell(top, base, h, ...args) {
-    add(new THREE.CylinderGeometry(top, base, h, 8), ...args);
+    add(new THREE.CylinderGeometry(top, base, h, 12), ...args);
   }
   function build(x = 0, y = 0) {
     const geometry = new THREE.BufferGeometry();
@@ -39,12 +39,12 @@ function part(group, material, head = false) {
 export function makeArenaBot(team) {
   const group = new THREE.Group();
   const suit = new THREE.MeshStandardMaterial({
-    vertexColors: true, roughness: .54, metalness: .19, flatShading: true,
+    vertexColors: true, roughness: .78, metalness: .12,
   });
   const glow = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
-  const dark = "#172234", metal = "#63819a", white = "#d9ebff";
-  const armor = team ? "#ce3452" : "#208dcc";
-  const accent = team ? "#ff446f" : "#37ecff";
+  const dark = "#262b2c", metal = "#5d625e", webbing = "#7b786b";
+  const armor = team ? "#78483e" : "#3d5763";
+  const accent = team ? "#ed6054" : "#59bfdf";
   const chest = part(group, suit);
   const lights = part(group, glow);
   const head = part(group, suit, true);
@@ -56,20 +56,37 @@ export function makeArenaBot(team) {
   chest.shell(.35, .42, .1, dark, 0, 1.65, 0);
   chest.shell(.18, .22, .15, metal, 0, 1.72, 0);
   chest.box(.43, .56, .22, dark, 0, 1.35, -.33);
-  head.add(new THREE.IcosahedronGeometry(.28, 1), dark, 0, 1.99, 0);
-  head.shell(.19, .293, .14, armor, 0, 2.125, 0);
+  // Layered plate carrier, back panel, belt and headset.
+  chest.box(.5,.44,.16,metal,0,1.35,-.36);
+  chest.box(.37,.28,.12,dark,0,1.32,-.45);
+  for (let i=0;i<4;i++) {
+    chest.box(.38,.025,.014,webbing,0,1.2+.07*i,-.516);
+    chest.box(.46,.026,.08,metal,0,1.22+.057*i,.319);
+  }
+  chest.box(.1,.25,.095,dark,-.29,1.56,-.28);
+  chest.box(.014,.28,.014,metal,-.29,1.82,-.28);
+  chest.box(.17,.087,.043,webbing,0,.965,.34);
+  head.add(new THREE.SphereGeometry(.253,18,12), dark, 0, 1.975, 0);
+  head.add(new THREE.SphereGeometry(.269,18,9,0,Math.PI*2,0,Math.PI*.45), metal, 0, 2.006, 0);
+  head.shell(.245,.273,.067,armor,0,2.097,0);
+  head.box(.158,.1,.076,metal,0,2.144,.228);
   head.shell(.25, .207, .14, metal, 0, 1.887, .02);
   head.box(.43, .14, .16, dark, 0, 2, .19);
-  visor.box(.38, .07, .06, accent, 0, 2, .265);
-  visor.box(.15, .026, .02, white, 0, 2, .293);
+  head.box(.38,.105,.074,"#141a1c",0,2,.26);
+  visor.box(.32,.015,.012,accent,0,2.033,.3);
+  for (let i=-2;i<=2;i++) head.box(.014,.068,.028,dark,.032*i,1.876,.25);
   visor.box(.19, .037, .04, accent, 0, 2.07, -.262);
 
   const legs = [];
   for (const side of [-1, 1]) {
     head.box(.069, .19, .16, armor, side*.246, 1.975, -.012);
-    chest.box(.31, .18, .13, white, side*.16, 1.51, .306, 0, side*.3, side*.2);
-    lights.box(.26, .046, .05, accent, side*.146, 1.42, .366, 0, side*.3, side*.21);
-    lights.box(.065, .38, .05, accent, side*.128, 1.39, -.432);
+    chest.box(.09,.32,.12,webbing,side*.223,1.502,.276,-.11,side*.3,-side*.19);
+    chest.box(.16,.21,.12,metal,side*.178,1.123,.295);
+    chest.box(.172,.067,.14,dark,side*.178,1.178,.323);
+    chest.box(.078,.078,.14,webbing,side*.178,1.176,.341);
+    chest.box(.174,.184,.11,metal,side*.191,1.027,-.286);
+    lights.box(.17, .031, .05, accent, side*.146, 1.42, .366, 0, side*.3, side*.21);
+    lights.box(.108, .04, .03, accent, side*.1, 1.535, -.45);
     // Segment each arm into a shoulder cap, elbow joint and bracer.
     chest.shell(.12, .102, .41, dark, side*.45, 1.36, .07, -.3);
     chest.shell(.119, .172, .21, armor, side*.47, 1.565, .018, 0, 0, side*.16);
@@ -84,7 +101,12 @@ export function makeArenaBot(team) {
     leg.box(.209, .153, .192, armor, 0, -.4, .07);
     leg.shell(.119, .081, .35, metal, 0, -.61, -.017, .09);
     leg.shell(.115, .11, .083, armor, 0, -.627, -.017);
-    leg.box(.214, .147, .352, dark, 0, -.803, .04);
+    leg.box(.211,.156,.344,dark,0,-.79,.04);
+    leg.box(.221,.048,.369,"#151716",0,-.855,.04);
+    leg.box(.146,.122,.077,metal,0,-.4,.165);
+    for (let i=0;i<3;i++) leg.box(.128,.018,.043,webbing,0,-.676-i*.036,.118);
+    leg.box(.074,.204,.172,metal,side*.123,-.173,-.012);
+    leg.box(.083,.059,.19,webbing,side*.126,-.101,-.012);
     legs.push(leg.build(side*.184, .88));
   }
   chest.build();
@@ -122,7 +144,7 @@ export function botNameplate(name, team) {
     depthWrite: false, toneMapped: false, fog: false,
   }));
   tag.center.y = 0;
-  tag.scale.set(.115, .044, 1);
+  tag.scale.set(.093, .036, 1);
   tag.position.y = 2.36;
   return tag;
 }
@@ -135,16 +157,32 @@ export function pickupModel({type, color}) {
   const casing = part(group, new THREE.MeshStandardMaterial({
     vertexColors: true, roughness: .45,
   }));
-  casing.box(.95, .95, .25, "#17263b", 0, 0, 0, 0, 0, Math.PI / 4);
-  for (const sign of [-1, 1]) {
-    for (const edge of [-1, 1])
-      badge.box(.92, .041, .3, color, sign*.32, edge*.32, 0, 0, 0, -sign*edge*Math.PI/4);
-  }
-  if (type === "health") {
-    badge.box(.64, .195, .29, color, 0, 0, 0);
-    badge.box(.195, .64, .295, color, 0, 0, 0);
-  } else {
-    for (const i of [-1,0,1]) badge.box(.112, .454, .29, color, .18*i, 0, 0, 0, 0, -.19);
+  const shell = type === "health" ? "#586756" : "#726346";
+  const rubber = "#242b2c";
+  casing.box(1.1,.58,.66,shell,0,.325,0);
+  casing.box(1.14,.13,.7,rubber,0,.6,0);
+  casing.box(1.09,.067,.66,shell,0,.69,0);
+  casing.box(1.14,.08,.7,rubber,0,.045,0);
+  casing.box(.38,.065,.09,rubber,0,.81,0);
+  for (const side of [-1,1]) {
+    casing.box(.064,.11,.09,rubber,side*.166,.76,0);
+    casing.box(.046,.32,.52,rubber,side*.56,.36,0);
+    badge.box(.014,.052,.43,color,side*.585,.45,0);
+    for (const sign of [-1,1]) {
+      casing.box(.116,.65,.089,rubber,sign*.476,.35,side*.314);
+      casing.box(.114,.18,.04,"#939689",sign*.324,.576,side*.354);
+      casing.box(.071,.063,.043,rubber,sign*.324,.536,side*.363);
+    }
+    casing.box(.56,.402,.022,rubber,0,.315,side*.335);
+    if (type === "health") {
+      badge.box(.32,.102,.03,color,0,.318,side*.352);
+      badge.box(.102,.32,.032,color,0,.318,side*.352);
+    } else {
+      for (const i of [-1,0,1]) {
+        badge.box(.071,.201,.03,color,.116*i,.3,side*.351);
+        badge.shell(.01,.04,.083,color,.116*i,.436,side*.351);
+      }
+    }
   }
   badge.build();
   casing.build();

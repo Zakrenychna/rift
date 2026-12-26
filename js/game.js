@@ -563,18 +563,20 @@ export class RiftWorld {
         .addScaledVector(ray.ray.direction, cfg.range);
       if (hits.length) {
         const h = hits[0];
-        const blocked = this.colliders.some(
-          (b) =>
-            ray.ray
-              .intersectBox(
-                new THREE.Box3(
-                  new THREE.Vector3(b.x - b.w, 0, b.z - b.d),
-                  new THREE.Vector3(b.x + b.w, b.height ?? 2.5, b.z + b.d),
-                ),
-                new THREE.Vector3(),
-              )
-              ?.distanceTo(ray.ray.origin) < h.distance,
-        );
+        const blocked = this.inArena
+          ? this.arena.navigator.blocked(ray.ray.origin, h.point, null)
+          : this.colliders.some(
+              (b) =>
+                ray.ray
+                  .intersectBox(
+                    new THREE.Box3(
+                      new THREE.Vector3(b.x - b.w, 0, b.z - b.d),
+                      new THREE.Vector3(b.x + b.w, b.height ?? 2.5, b.z + b.d),
+                    ),
+                    new THREE.Vector3(),
+                  )
+                  ?.distanceTo(ray.ray.origin) < h.distance,
+            );
         if (!blocked) {
           end = h.point;
           hitAny = this.damageTarget(
@@ -677,14 +679,15 @@ export class RiftWorld {
       : [-43, 43, -34, 34];
     point.x = THREE.MathUtils.clamp(point.x, bounds[0] + 2.5, bounds[1] - 2.5);
     point.z = THREE.MathUtils.clamp(point.z, bounds[2] + 2.5, bounds[3] - 2.5);
-    point.y = 1;
+    const base = this.inArena ? this.arena.floorHeightAt(point.x,point.z) : 0;
+    point.y = base + 1;
     const model = cfg.model;
     let geo = new THREE.SphereGeometry(2, 20, 12),
       duration = 6,
       wallCollider = null;
     if (["wall", "barrier"].includes(model)) {
       geo = new THREE.BoxGeometry(6, 3, 0.25);
-      point.y = 1.5;
+      point.y = base + 1.5;
       const halfX = Math.abs(Math.cos(this.yaw)) * 3 + Math.abs(Math.sin(this.yaw)) * 0.125;
       const halfZ = Math.abs(Math.sin(this.yaw)) * 3 + Math.abs(Math.cos(this.yaw)) * 0.125;
       wallCollider = {
@@ -692,7 +695,7 @@ export class RiftWorld {
         z: point.z,
         w: halfX + 0.4,
         d: halfZ + 0.4,
-        height: 3,
+        height: base + 3, padding: .4,
         expires: this.elapsed + 6,
         arenaMapPiece: this.inArena,
       };
@@ -706,12 +709,12 @@ export class RiftWorld {
     if (model === "drone") {
       if (this.inArena) this.arena.healPlayer(30);
       else this.health = Math.min(100, this.health + 30);
-      point.y = 2.5;
+      point.y = base + 2.5;
       geo = new THREE.IcosahedronGeometry(0.4, 1);
     }
     if (model === "decoy") {
       geo = new THREE.CapsuleGeometry(0.3, 1, 4, 8);
-      point.y = 1;
+      point.y = base + 1;
     }
     if (["beacon", "rift"].includes(model)) {
       const dest = this.position.clone().addScaledVector(dir, 8);
@@ -798,6 +801,12 @@ export class RiftWorld {
         : [-43, 43, -34, 34];
     if (x < bounds[0] || x > bounds[1] || z < bounds[2] || z > bounds[3])
       return false;
+    if (this.inArena) {
+      const p = { x,z };
+      if (this.arena.navigator.blocked(p,p,0)) return false;
+      // A high landing must be approached on its ramp.
+      return this.arena.floorHeightAt(x,z) <= this.position.y - this.height + .42;
+    }
     return (
       !this.colliders.some(
         (b) => Math.abs(x - b.x) < b.w && Math.abs(z - b.z) < b.d,
@@ -814,8 +823,9 @@ export class RiftWorld {
     const playBounds = this.inArena ? this.arena.bounds : this.inRange
       ? [71, 129, -29, 29]
       : [-43, 43, -34, 34];
-    const safeX = THREE.MathUtils.clamp(this.position.x, playBounds[0] + 0.75, playBounds[1] - 0.75);
-    const safeZ = THREE.MathUtils.clamp(this.position.z, playBounds[2] + 0.75, playBounds[3] - 0.75);
+    const margin = this.inArena ? 0 : .75;
+    const safeX = THREE.MathUtils.clamp(this.position.x, playBounds[0] + margin, playBounds[1] - margin);
+    const safeZ = THREE.MathUtils.clamp(this.position.z, playBounds[2] + margin, playBounds[3] - margin);
     if (safeX !== this.position.x || safeZ !== this.position.z) {
       this.position.x = safeX;
       this.position.z = safeZ;
@@ -917,7 +927,7 @@ export class RiftWorld {
       this.camera.position.copy(this.position);
       this.camera.rotation.set(this.pitch, this.yaw, 0);
     }
-    this.nearest = this.stations
+    this.nearest = this.inArena ? null : this.stations
       .filter(
         (s) => this.position.distanceTo(new THREE.Vector3(s.x, 1.7, s.z)) < 4,
       )

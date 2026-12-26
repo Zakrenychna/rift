@@ -1,4 +1,5 @@
-﻿import { test, expect } from "@playwright/test";
+import { weapons } from "../js/data.js";
+import { test, expect } from "@playwright/test";
 
 test("lobby, purchases, 3D inspection, inventory, cases, pass, profile, trade and save round trip", async ({
   page,
@@ -127,7 +128,7 @@ test("practice: pointer lock, movement, damage, ammo, reload, every weapon and l
       );
     }
   }
-  expect(total).toBe(41);
+  expect(total).toBe(Object.values(weapons).flat().length);
   await page.locator('[data-class="primary"]').click();
   await page.locator('[data-weapon="Plasma AR"]').click();
   await page
